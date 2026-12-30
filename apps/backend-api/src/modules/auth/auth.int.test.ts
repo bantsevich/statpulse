@@ -57,6 +57,17 @@ describe('registration on request', () => {
     expect(res.status).toBe(409);
   });
 
+  it('returns 409, not 500, when the same email registers twice at once', async () => {
+    const app = createApp();
+
+    const responses = await Promise.all([
+      request(app).post('/auth/register').send(credentials),
+      request(app).post('/auth/register').send(credentials),
+    ]);
+
+    expect(responses.map((res) => res.status).sort()).toEqual([202, 409]);
+  });
+
   it('refuses login while the request is pending', async () => {
     const app = createApp();
     await request(app).post('/auth/register').send(credentials);

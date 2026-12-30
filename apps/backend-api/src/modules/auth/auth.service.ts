@@ -1,3 +1,4 @@
+import { Prisma } from '@statpulse/database';
 import { env } from '../../config/env';
 import { AppError } from '../../shared/errors/app-error';
 import { notifyAdmin } from './admin-notifier';
@@ -24,7 +25,15 @@ export async function registerUser(input: { email: unknown; password: unknown; r
     throw new AppError('Registration requests are temporarily closed', 503);
   }
 
-  await createPendingUser({ email, passwordHash: await hashPassword(password), reason });
+  try {
+    await createPendingUser({ email, passwordHash: await hashPassword(password), reason });
+  } catch (error) {
+    // Two simultaneous requests can both pass the lookup above; the unique index decides.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      throw new AppError('email is already registered', 409);
+    }
+    throw error;
+  }
   void notifyAdmin(`New StatPulse access request: ${email}${reason ? `\n${reason}` : ''}`);
 
   return { status: 'PENDING' as const };

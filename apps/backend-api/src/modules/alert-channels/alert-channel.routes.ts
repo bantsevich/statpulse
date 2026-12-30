@@ -7,6 +7,7 @@ import {
   deleteAlertChannelController,
   listAlertChannelsController,
   listAlertDeliveryLogsController,
+  testAlertChannelController,
   updateAlertChannelController,
 } from './alert-channel.controller';
 
@@ -16,5 +17,6 @@ alertChannelRouter.use(requireAuth, rejectDemoWrites);
 alertChannelRouter.get('/', asyncHandler(listAlertChannelsController));
 alertChannelRouter.post('/', asyncHandler(createAlertChannelController));
 alertChannelRouter.get('/deliveries', asyncHandler(listAlertDeliveryLogsController));
+alertChannelRouter.post('/:id/test', asyncHandler(testAlertChannelController));
 alertChannelRouter.patch('/:id', asyncHandler(updateAlertChannelController));
 alertChannelRouter.delete('/:id', asyncHandler(deleteAlertChannelController));

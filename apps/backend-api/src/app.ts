@@ -6,6 +6,7 @@ import { prisma } from '@statpulse/database';
 import { monitorQueue } from './infrastructure/queues/monitor-queue';
 import { adminRouter } from './modules/admin/admin.routes';
 import { alertChannelRouter } from './modules/alert-channels/alert-channel.routes';
+import { incidentRouter } from './modules/incidents/incident.routes';
 import { createAuthRouter } from './modules/auth/auth.routes';
 import { monitorRouter } from './modules/monitors/monitor.routes';
 import { errorHandler } from './shared/http/error-handler';
@@ -42,6 +43,7 @@ export function createApp() {
   app.use('/auth', createAuthRouter());
   app.use('/admin', adminRouter);
   app.use('/alert-channels', alertChannelRouter);
+  app.use('/incidents', incidentRouter);
   app.use('/monitors', monitorRouter);
   app.use(errorHandler);
 

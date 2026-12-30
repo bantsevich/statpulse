@@ -1,4 +1,5 @@
 import { AlertChannel, AlertChannelType } from '@statpulse/database';
+import { sendChannelMessage } from '@statpulse/notifications';
 import { AppError } from '../../shared/errors/app-error';
 import {
   createAlertChannel,
@@ -83,6 +84,19 @@ export async function removeUserAlertChannel(userId: string, id: string) {
 
 export async function getAlertDeliveryLogs(input: { userId: string; limit: unknown }) {
   return listAlertDeliveryLogs(input.userId, normalizeDeliveryLogLimit(input.limit));
+}
+
+// Sends directly instead of through the worker so the user sees the provider's answer immediately.
+// No AlertDeliveryLog row: delivery logs belong to incidents.
+export async function sendTestMessage(userId: string, id: string) {
+  const channel = await assertUserAlertChannel(userId, id);
+
+  try {
+    const providerResponse = await sendChannelMessage(channel, `StatPulse test message from channel "${channel.name}"`);
+    return { status: 'SENT' as const, providerResponse };
+  } catch (error) {
+    throw new AppError(`Test delivery failed: ${error instanceof Error ? error.message : 'unknown error'}`, 502);
+  }
 }
 
 async function assertUserAlertChannel(userId: string, id: string) {

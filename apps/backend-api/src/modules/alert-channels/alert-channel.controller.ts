@@ -5,6 +5,7 @@ import {
   getAlertDeliveryLogs,
   listAlertChannels,
   removeUserAlertChannel,
+  sendTestMessage,
   updateUserAlertChannel,
 } from './alert-channel.service';
 
@@ -45,6 +46,11 @@ export async function deleteAlertChannelController(req: Request, res: Response) 
   await removeUserAlertChannel(auth.userId, req.params.id);
 
   res.status(204).send();
+}
+
+export async function testAlertChannelController(req: Request, res: Response) {
+  const auth = getAuthContext(req);
+  res.json({ data: await sendTestMessage(auth.userId, req.params.id) });
 }
 
 export async function listAlertDeliveryLogsController(req: Request, res: Response) {

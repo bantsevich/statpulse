@@ -33,6 +33,10 @@ export function listUserMonitorsWithLatestResult(userId: string) {
   });
 }
 
+export function countUserMonitors(userId: string) {
+  return prisma.monitor.count({ where: { userId } });
+}
+
 export function createMonitor(data: CreateMonitorData) {
   return prisma.monitor.create({
     data: {

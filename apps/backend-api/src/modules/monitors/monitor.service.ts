@@ -1,7 +1,9 @@
 import { assertSafeHttpUrl, UnsafeUrlError } from '@statpulse/url-safety';
 import { AppError } from '../../shared/errors/app-error';
 import { logger } from '../../shared/logger';
+import { env } from '../../config/env';
 import {
+  countUserMonitors,
   createMonitor,
   deleteMonitor,
   findUserMonitorById,
@@ -44,6 +46,10 @@ export async function createHttpMonitor(input: {
   intervalSeconds: unknown;
   timeoutMs: unknown;
 }) {
+  if ((await countUserMonitors(input.userId)) >= env.maxMonitorsPerUser) {
+    throw new AppError(`Monitor limit reached (${env.maxMonitorsPerUser})`, 403);
+  }
+
   const url = await normalizeAndAssertSafeUrl(input.url);
   const monitor = await createMonitor({
     userId: input.userId,

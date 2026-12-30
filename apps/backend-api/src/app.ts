@@ -1,11 +1,14 @@
+import cors from 'cors';
 import express from 'express';
+import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 import { prisma } from '@statpulse/database';
 import { monitorQueue } from './infrastructure/queues/monitor-queue';
 import { alertChannelRouter } from './modules/alert-channels/alert-channel.routes';
-import { authRouter } from './modules/auth/auth.routes';
+import { createAuthRouter } from './modules/auth/auth.routes';
 import { monitorRouter } from './modules/monitors/monitor.routes';
 import { errorHandler } from './shared/http/error-handler';
+import { env } from './config/env';
 import { checkReadiness } from './shared/http/readiness';
 import { logger } from './shared/logger';
 
@@ -18,6 +21,8 @@ export function createApp() {
       autoLogging: { ignore: (req) => req.url === '/health' || req.url === '/ready' },
     }),
   );
+  app.use(helmet());
+  app.use(cors({ origin: env.corsOrigins }));
   app.use(express.json({ limit: '32kb' }));
 
   app.get('/health', (_req, res) => {
@@ -33,7 +38,7 @@ export function createApp() {
     res.status(result.ready ? 200 : 503).json(result);
   });
 
-  app.use('/auth', authRouter);
+  app.use('/auth', createAuthRouter());
   app.use('/alert-channels', alertChannelRouter);
   app.use('/monitors', monitorRouter);
   app.use(errorHandler);

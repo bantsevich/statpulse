@@ -1,5 +1,6 @@
 import { assertSafeHttpUrl, UnsafeUrlError } from '@statpulse/url-safety';
 import { AppError } from '../../shared/errors/app-error';
+import { logger } from '../../shared/logger';
 import {
   createMonitor,
   deleteMonitor,
@@ -186,5 +187,5 @@ export async function syncActiveMonitorSchedulers() {
 
   await Promise.all(activeMonitors.map(scheduleMonitor));
 
-  console.log(`⏰ [Scheduler] Synced ${activeMonitors.length} active monitor(s)`);
+  logger.info({ count: activeMonitors.length }, 'Synced active monitor schedulers');
 }

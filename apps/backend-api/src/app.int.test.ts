@@ -9,4 +9,11 @@ describe('app', () => {
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ok');
   });
+
+  it('GET /ready returns 200 with db and redis ok', async () => {
+    const res = await request(createApp()).get('/ready');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ready: true, checks: { db: 'ok', redis: 'ok' } });
+  });
 });

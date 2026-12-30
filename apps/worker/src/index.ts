@@ -3,12 +3,14 @@ import 'dotenv/config';
 import { Worker, Job } from 'bullmq';
 import { prisma } from '@statpulse/database';
 import { safeFetch } from '@statpulse/url-safety';
-import { deliverAlertEvent } from './alert-delivery';
-import { AlertEvent } from './alert-events';
-import { getMonitorStateTransition } from './monitor-state-transition';
+import { saveCheckResult } from './check-result';
+import { startHealthServer } from './health-server';
+import { logger } from './logger';
 
 const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
 const REQUEST_TIMEOUT_MS = Number(process.env.REQUEST_TIMEOUT_MS || 10000);
+const HEALTH_PORT = Number(process.env.WORKER_HEALTH_PORT || 3002);
+const SHUTDOWN_TIMEOUT_MS = 30_000;
 
 type MonitorJobData = {
   monitorId: string;
@@ -42,124 +44,7 @@ function getErrorMessage(error: unknown) {
   return 'Unknown error';
 }
 
-type CheckResult = {
-  monitorId: string;
-  statusCode?: number;
-  responseTimeMs: number;
-  isUp: boolean;
-  errorMessage?: string;
-};
-
-async function saveCheckResult(result: CheckResult) {
-  const checkedAt = new Date();
-  const alertEvents: AlertEvent[] = [];
-
-  await prisma.$transaction(async (tx) => {
-    const monitor = await tx.monitor.findUnique({
-      where: { id: result.monitorId },
-      select: {
-        status: true,
-        userId: true,
-        name: true,
-        url: true,
-      },
-    });
-
-    if (!monitor) {
-      console.warn(`[Monitor ${result.monitorId}] Skipping result: monitor was deleted`);
-      return;
-    }
-
-    const transition = getMonitorStateTransition(monitor.status, result.isUp);
-
-    await tx.monitorResult.create({
-      data: {
-        monitorId: result.monitorId,
-        responseTimeMs: result.responseTimeMs,
-        statusCode: result.statusCode,
-        isUp: result.isUp,
-        errorMessage: result.errorMessage,
-        createdAt: checkedAt,
-      },
-    });
-
-    await tx.monitor.update({
-      where: { id: result.monitorId },
-      data: {
-        status: transition.nextStatus,
-        lastCheckedAt: checkedAt,
-      },
-    });
-
-    if (transition.shouldOpenIncident) {
-      const openIncident = await tx.incident.findFirst({
-        where: {
-          monitorId: result.monitorId,
-          resolvedAt: null,
-        },
-        select: { id: true },
-      });
-
-      if (!openIncident) {
-        const incident = await tx.incident.create({
-          data: {
-            monitorId: result.monitorId,
-            startedAt: checkedAt,
-            reason: result.errorMessage || `HTTP status ${result.statusCode ?? 'unknown'}`,
-          },
-        });
-
-        alertEvents.push({
-          type: 'INCIDENT_OPENED',
-          userId: monitor.userId,
-          monitorId: result.monitorId,
-          monitorName: monitor.name,
-          monitorUrl: monitor.url,
-          incidentId: incident.id,
-          reason: incident.reason,
-          occurredAt: checkedAt,
-        });
-      }
-    }
-
-    if (transition.shouldCloseIncidents) {
-      const openIncident = await tx.incident.findFirst({
-        where: {
-          monitorId: result.monitorId,
-          resolvedAt: null,
-        },
-        orderBy: { startedAt: 'desc' },
-      });
-
-      await tx.incident.updateMany({
-        where: {
-          monitorId: result.monitorId,
-          resolvedAt: null,
-        },
-        data: {
-          resolvedAt: checkedAt,
-        },
-      });
-
-      if (openIncident) {
-        alertEvents.push({
-          type: 'INCIDENT_RESOLVED',
-          userId: monitor.userId,
-          monitorId: result.monitorId,
-          monitorName: monitor.name,
-          monitorUrl: monitor.url,
-          incidentId: openIncident.id,
-          reason: openIncident.reason,
-          occurredAt: checkedAt,
-        });
-      }
-    }
-  });
-
-  await Promise.all(alertEvents.map(deliverAlertEvent));
-}
-
-console.log('🚀 StatPulse background worker started...');
+logger.info('StatPulse worker started');
 
 // Initialize BullMQ Worker
 const worker = new Worker(
@@ -171,7 +56,7 @@ const worker = new Worker(
 
     const { monitorId, url, method = 'GET', expectedStatus = 200, timeoutMs = REQUEST_TIMEOUT_MS } = job.data;
 
-    console.log(`[Job ${job.id}] Checking site: ${url}`);
+    logger.debug({ jobId: job.id, url }, 'Checking monitor');
 
     const startTime = performance.now();
 
@@ -199,7 +84,7 @@ const worker = new Worker(
           errorMessage,
         });
 
-        console.log(`[Job ${job.id}] ${url} -> Status: ${response.status}, Time: ${responseTimeMs}ms`);
+        logger.info({ jobId: job.id, url, statusCode: response.status, responseTimeMs }, 'Check finished');
       } finally {
         clearTimeout(timeoutId);
       }
@@ -214,7 +99,7 @@ const worker = new Worker(
         errorMessage,
       });
 
-      console.error(`[Job ${job.id}] ❌ ${url} DOWN! Error: ${errorMessage}`);
+      logger.warn({ jobId: job.id, url, errorMessage }, 'Check failed');
     }
   },
   {
@@ -228,5 +113,34 @@ const worker = new Worker(
 
 // BullMQ, if Redis is down
 worker.on('failed', (job, err) => {
-  console.error(`Error ${job?.id}:`, err);
+  logger.error({ jobId: job?.id, err }, 'Job failed');
 });
+
+const healthServer = startHealthServer(HEALTH_PORT, async () => {
+  await prisma.$queryRaw`SELECT 1`;
+  return worker.isRunning();
+});
+
+let shuttingDown = false;
+
+async function shutdown(signal: string) {
+  if (shuttingDown) {
+    return;
+  }
+  shuttingDown = true;
+  logger.info({ signal }, 'Shutting down worker');
+
+  setTimeout(() => {
+    logger.error('Graceful shutdown timed out, forcing exit');
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS).unref();
+
+  // worker.close() waits for in-flight checks to finish before resolving.
+  await worker.close();
+  healthServer.close();
+  await prisma.$disconnect();
+  process.exit(0);
+}
+
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));

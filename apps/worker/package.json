@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
     "@statpulse/database": "1.0.0",
@@ -17,6 +18,7 @@
     "@statpulse/url-safety": "1.0.0",
     "bullmq": "^5.7.0",
     "dotenv": "^16.4.0",
+    "pino": "^10.4.0",
     "undici": "^6.10.0"
   },
   "devDependencies": {

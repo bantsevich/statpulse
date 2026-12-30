@@ -256,6 +256,31 @@ curl -X PATCH http://localhost:3001/monitors/<monitor-id> \
   -d '{"isActive":false}'
 ```
 
+## Access Control and Demo
+
+New sign-ups are access requests: `POST /auth/register` creates a `PENDING` user who can log in only after an admin approves the request.
+
+Make your own account an admin (register first):
+
+```bash
+npm run user:make-admin -- you@example.com
+```
+
+Admins review requests with `GET /admin/users?status=PENDING` and approve or reject with `PATCH /admin/users/<id>` and `{"status":"ACTIVE"}` or `{"status":"REJECTED"}`. Set `ADMIN_TELEGRAM_BOT_TOKEN` and `ADMIN_TELEGRAM_CHAT_ID` to get a Telegram message for each new request.
+
+Create the read-only demo account with a few public monitors (idempotent):
+
+```bash
+npm run db:seed:demo
+```
+
+`POST /auth/demo` then returns a token for it; every write from the demo account is refused.
+
+## Health Checks
+
+- API: `GET /health` (process alive) and `GET /ready` (database and Redis reachable, otherwise 503).
+- Worker: the same two endpoints on `WORKER_HEALTH_PORT` (default 3002).
+
 ## Integration Tests
 
 Integration tests (`*.int.test.ts`) run the real API against a separate `statpulse_test` database and Redis DB 1, configured in `.env.test`. Create the test database once:

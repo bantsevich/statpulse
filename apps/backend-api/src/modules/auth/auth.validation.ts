@@ -27,3 +27,23 @@ export function normalizePassword(value: unknown) {
 
   return value;
 }
+
+const MAX_REASON_LENGTH = 280;
+
+export function normalizeReason(value: unknown) {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+
+  if (typeof value !== 'string') {
+    throw new AppError('reason must be a string');
+  }
+
+  const reason = value.trim();
+
+  if (reason.length > MAX_REASON_LENGTH) {
+    throw new AppError(`reason must be at most ${MAX_REASON_LENGTH} characters`);
+  }
+
+  return reason || undefined;
+}

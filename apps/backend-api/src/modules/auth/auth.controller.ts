@@ -6,9 +6,10 @@ export async function registerController(req: Request, res: Response) {
   const result = await registerUser({
     email: req.body.email,
     password: req.body.password,
+    reason: req.body.reason,
   });
 
-  res.status(201).json({ data: result });
+  res.status(202).json({ data: result });
 }
 
 export async function loginController(req: Request, res: Response) {

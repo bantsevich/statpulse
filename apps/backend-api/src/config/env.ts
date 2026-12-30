@@ -15,4 +15,7 @@ export const env = {
   corsOrigins: (process.env.CORS_ORIGIN || 'http://localhost:3000').split(',').map((origin) => origin.trim()),
   proxySecret: process.env.PROXY_SECRET || undefined,
   maxMonitorsPerUser: Number(process.env.MAX_MONITORS_PER_USER || 10),
+  maxPendingRegistrations: Number(process.env.MAX_PENDING_REGISTRATIONS || 50),
+  adminTelegramBotToken: process.env.ADMIN_TELEGRAM_BOT_TOKEN || undefined,
+  adminTelegramChatId: process.env.ADMIN_TELEGRAM_CHAT_ID || undefined,
 };

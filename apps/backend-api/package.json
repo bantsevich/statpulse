@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "lint": "eslint",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "seed:demo": "tsx src/scripts/seed-demo.ts"
+    "seed:demo": "tsx src/scripts/seed-demo.ts",
+    "make-admin": "tsx src/scripts/make-admin.ts"
   },
   "dependencies": {
     "@statpulse/database": "1.0.0",

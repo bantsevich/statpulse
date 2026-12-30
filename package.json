@@ -29,7 +29,8 @@
     "test": "npm run test --workspaces --if-present",
     "test:watch": "npm run test:watch --workspaces --if-present",
     "test:integration": "dotenv -e .env.test -- npm run test:integration --workspaces --if-present",
-    "db:seed:demo": "dotenv -e .env -- npm run seed:demo --workspace=@statpulse/api"
+    "db:seed:demo": "dotenv -e .env -- npm run seed:demo --workspace=@statpulse/api",
+    "user:make-admin": "dotenv -e .env -- npm run make-admin --workspace=@statpulse/api --"
   },
   "workspaces": [
     "packages/*",

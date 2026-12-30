@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 import { prisma } from '@statpulse/database';
 import { monitorQueue } from './infrastructure/queues/monitor-queue';
+import { adminRouter } from './modules/admin/admin.routes';
 import { alertChannelRouter } from './modules/alert-channels/alert-channel.routes';
 import { createAuthRouter } from './modules/auth/auth.routes';
 import { monitorRouter } from './modules/monitors/monitor.routes';
@@ -39,6 +40,7 @@ export function createApp() {
   });
 
   app.use('/auth', createAuthRouter());
+  app.use('/admin', adminRouter);
   app.use('/alert-channels', alertChannelRouter);
   app.use('/monitors', monitorRouter);
   app.use(errorHandler);

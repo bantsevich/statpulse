@@ -133,6 +133,12 @@ npm run db:generate
 npm run db:migrate
 ```
 
+Build the shared workspace packages (apps import them from their `dist/` folders, which are not committed):
+
+```bash
+npm run build
+```
+
 ## Running the Applications
 
 Run each application in a separate terminal.

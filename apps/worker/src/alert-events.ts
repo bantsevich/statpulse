@@ -22,7 +22,10 @@ export type DeliverableAlertChannel = {
   lastSentAt: Date | null;
 };
 
-export function shouldSkipForCooldown(channel: Pick<DeliverableAlertChannel, 'cooldownSeconds' | 'lastSentAt'>, now: Date) {
+export function shouldSkipForCooldown(
+  channel: Pick<DeliverableAlertChannel, 'cooldownSeconds' | 'lastSentAt'>,
+  now: Date,
+) {
   if (!channel.lastSentAt) {
     return false;
   }

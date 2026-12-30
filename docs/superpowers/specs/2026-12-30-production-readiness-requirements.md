@@ -35,7 +35,7 @@ StatPulse is a pet project with two jobs: show full-stack skills to employers an
 - Any number on screen that is invented or not backed by stored data.
 - Monitoring that pauses when nobody visits.
 - A demo visitor able to create, edit or delete anything.
-- Secrets ever ending up in git or in API responses. *(None are committed today; this keeps it that way.)*
+- Secrets ever ending up in git or in API responses. _(None are committed today; this keeps it that way.)_
 
 ## Requirements
 
@@ -56,10 +56,12 @@ StatPulse is a pet project with two jobs: show full-stack skills to employers an
 ### R3. What the UI shows
 
 Remove (not backed by real data or not meaningful for uptime monitoring):
+
 - Performance page (P50/P95/P99, throughput, error rate).
 - Dashboard "Error Rate", "Region", DEGRADED status, "Quick Access" duplicate navigation, incident "Model Fields" debug block, fake IDs like `INC-2847`, static "Routing policy" card, placeholder name "John Doe" and default avatar, chart axis numbered by check index.
 
 Show:
+
 - **Dashboard:** counts of monitors up / down / paused, open incidents, average response time over 24 h; a dense monitor table with status, name, URL, 24 h status bar, 24 h uptime, last response time, last checked. Paused monitors say "Paused".
 - **Monitor detail:** uptime for 24 h / 7 d / 30 d; response-time chart over real time with a working range selector (1 h / 24 h / 7 d); last check details (HTTP status code, error message); this monitor's incidents; edit, pause, delete.
 - **Incidents:** across all monitors, with monitor name, reason, started at, duration or "ongoing", resolved at; filter by open / resolved.

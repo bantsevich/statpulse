@@ -81,7 +81,11 @@ export async function createMonitor(_token: string, input: NewMonitorInput) {
   return monitor;
 }
 
-export async function updateMonitor(_token: string, id: string, input: Partial<NewMonitorInput> & { isActive?: boolean }) {
+export async function updateMonitor(
+  _token: string,
+  id: string,
+  input: Partial<NewMonitorInput> & { isActive?: boolean },
+) {
   await settleMockRequest();
 
   const workspace = readWorkspace();

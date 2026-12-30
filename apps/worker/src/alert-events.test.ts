@@ -29,7 +29,9 @@ describe('alert events', () => {
         reason: null,
         occurredAt: new Date('2026-07-09T10:05:00.000Z'),
       }),
-    ).toBe('[StatPulse] RESOLVED: https://api.example.com/\nURL: https://api.example.com/\nTime: 2026-07-09T10:05:00.000Z');
+    ).toBe(
+      '[StatPulse] RESOLVED: https://api.example.com/\nURL: https://api.example.com/\nTime: 2026-07-09T10:05:00.000Z',
+    );
   });
 
   it('detects active cooldown windows', () => {

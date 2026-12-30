@@ -8,11 +8,11 @@ How the requirements are built. Intent, users, goals and non-goals live in the r
 
 ## Approaches considered
 
-| Approach | Trade-off | Verdict |
-|---|---|---|
-| **A. AWS EC2 (`t4g.small`) + Docker Compose**, AWS-native around it (ECR, S3, SSM, CloudWatch, IAM, GitHub OIDC) | Real AWS practice with the pieces used at work, keeps all TimescaleDB features. | **Chosen by author.** |
-| B. AWS managed (ECS Fargate + RDS + ElastiCache + ALB) | Most "enterprise" AWS, but RDS has no TimescaleDB extension (hypertables, retention, continuous aggregates are used by existing migrations). | Rejected: TimescaleDB. |
-| C. Vercel or other serverless | Request-scoped functions cannot run the always-on BullMQ worker. | Rejected. |
+| Approach                                                                                                         | Trade-off                                                                                                                                    | Verdict                |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| **A. AWS EC2 (`t4g.small`) + Docker Compose**, AWS-native around it (ECR, S3, SSM, CloudWatch, IAM, GitHub OIDC) | Real AWS practice with the pieces used at work, keeps all TimescaleDB features.                                                              | **Chosen by author.**  |
+| B. AWS managed (ECS Fargate + RDS + ElastiCache + ALB)                                                           | Most "enterprise" AWS, but RDS has no TimescaleDB extension (hypertables, retention, continuous aggregates are used by existing migrations). | Rejected: TimescaleDB. |
+| C. Vercel or other serverless                                                                                    | Request-scoped functions cannot run the always-on BullMQ worker.                                                                             | Rejected.              |
 
 Demo and access decisions are recorded in the requirements document.
 
@@ -60,13 +60,13 @@ Browser ──► Netlify (Next.js frontend, /api/* proxy route)
 - Structured JSON logging with pino (request logs in API, job logs in worker) replacing `console.*`.
 - Graceful shutdown on SIGTERM/SIGINT: API stops accepting connections; worker closes BullMQ worker (finishing the current job), Prisma and Redis.
 - `helmet`, CORS restricted to the Netlify origin (configurable env), rate limit on `/auth/login` and `/auth/register`.
-- All browser traffic reaches the API through the Netlify proxy, so the API sees Netlify IPs. The proxy forwards the client IP in `X-Forwarded-For` plus a shared secret header (`PROXY_SECRET`); the API trusts the forwarded IP only when the secret matches, and rate limits use that IP. *(Builder's call.)*
+- All browser traffic reaches the API through the Netlify proxy, so the API sees Netlify IPs. The proxy forwards the client IP in `X-Forwarded-For` plus a shared secret header (`PROXY_SECRET`); the API trusts the forwarded IP only when the secret matches, and rate limits use that IP. _(Builder's call.)_
 - Abuse limits for a public server: max monitors per user (env, default 10), minimum interval raised from 30 s to 60 s.
 - Alert channel API never returns secrets (already returns `botTokenConfigured`; keep it that way and cover with a test).
 
 ### 4. Demo account (requirement R1)
 
-- `User.isDemo boolean` (migration). A seed script (`npm run db:seed:demo`, idempotent) creates the demo user and 4–6 public monitors: several stable sites and one endpoint that reliably fails, so incidents and a DOWN state are visible. The demo has one EMAIL channel only (writes delivery logs, sends nothing, needs no secret), so the Alerts page has a real delivery log. *(Builder's call.)*
+- `User.isDemo boolean` (migration). A seed script (`npm run db:seed:demo`, idempotent) creates the demo user and 4–6 public monitors: several stable sites and one endpoint that reliably fails, so incidents and a DOWN state are visible. The demo has one EMAIL channel only (writes delivery logs, sends nothing, needs no secret), so the Alerts page has a real delivery log. _(Builder's call.)_
 - Backend middleware rejects every non-GET request from a demo user with 403 and a clear message.
 - `POST /auth/demo` returns a token for the demo user (no password exposed). Rate-limited.
 - Frontend: "View live demo" button calls the demo route handler; while in demo, a banner and disabled write controls (UI per R1).
@@ -76,15 +76,15 @@ Browser ──► Netlify (Next.js frontend, /api/* proxy route)
 - `User.role` (`USER` | `ADMIN`) and `User.status` (`PENDING` | `ACTIVE` | `REJECTED`), migration sets existing users to `ACTIVE`. The author's account is made `ADMIN` by a one-off script (`npm run user:make-admin -- <email>`).
 - `POST /auth/register` creates a `PENDING` user and returns 202 with no token; the form says "Request sent, you can log in once it is approved". An optional short "why" field (≤ 280 chars) is stored with the request.
 - `POST /auth/login` for `PENDING` returns 403 "awaiting approval", for `REJECTED` 403 "request declined". `requireAuth` also rejects non-`ACTIVE` users, so a status change takes effect on the next request.
-- The author is notified of each request through Telegram, reusing the existing Telegram sender, configured by env (`ADMIN_TELEGRAM_BOT_TOKEN`, `ADMIN_TELEGRAM_CHAT_ID`); if unset, only a log line is written. *(Builder's call.)*
-- Admin page `/admin/requests` (visible only to `ADMIN`): list of pending requests with email, reason, date; Approve / Reject buttons. Backed by `GET /admin/users?status=PENDING` and `PATCH /admin/users/:id` with `{ status }`, guarded by a `requireAdmin` middleware. *(Builder's call.)*
+- The author is notified of each request through Telegram, reusing the existing Telegram sender, configured by env (`ADMIN_TELEGRAM_BOT_TOKEN`, `ADMIN_TELEGRAM_CHAT_ID`); if unset, only a log line is written. _(Builder's call.)_
+- Admin page `/admin/requests` (visible only to `ADMIN`): list of pending requests with email, reason, date; Approve / Reject buttons. Backed by `GET /admin/users?status=PENDING` and `PATCH /admin/users/:id` with `{ status }`, guarded by a `requireAdmin` middleware. _(Builder's call.)_
 - Global cap: registration requests are refused when `PENDING` count exceeds an env limit (default 50), plus the per-IP rate limit on `/auth/register`.
 - Known limit: without SMTP the applicant is not notified of the decision; they find out on next login attempt. Noted as a follow-up together with real email delivery.
 
 ### 5. Frontend: real API
 
 - `apps/frontend/app/lib/api-client.ts` is rewritten to call the backend through the existing proxy route `app/api/[...path]`. Mock files (`dashboard-data.ts`, `ops-mock-data.ts`, localStorage workspace) are deleted.
-- Auth token is stored in an httpOnly, Secure, SameSite=Lax cookie set by Next route handlers (login, register, demo, logout); the proxy reads the cookie and adds `Authorization: Bearer`. The browser never sees the JWT. *(Builder's call, chosen over localStorage for XSS safety.)*
+- Auth token is stored in an httpOnly, Secure, SameSite=Lax cookie set by Next route handlers (login, register, demo, logout); the proxy reads the cookie and adds `Authorization: Bearer`. The browser never sees the JWT. _(Builder's call, chosen over localStorage for XSS safety.)_
 - Data refresh by polling (30 s) while the tab is visible.
 
 ### 6. UI implementation (requirements R3, R4)
@@ -95,6 +95,7 @@ Browser ──► Netlify (Next.js frontend, /api/* proxy route)
 - The range selector changes the `from`/`bucketSeconds` of `GET /monitors/:id/metrics`.
 
 Backend additions the UI needs:
+
 - `GET /monitors` adds per-monitor `uptime24h` and the 24 h status bar series (from the 5-minute continuous aggregate).
 - `GET /monitors/:id/summary` (or fields on an existing endpoint, builder's call): uptime 24 h / 7 d / 30 d, last result with status code and error message.
 - `GET /incidents?status=open|resolved` across the user's monitors.
@@ -116,7 +117,7 @@ Backend additions the UI needs:
 5. UI cleanup and redesign per section 6.
 6. README rewrite (remove outdated "not implemented" lines, add architecture diagram and live demo link).
 
-Each step lands as its own PR. The backend is live before the frontend PR that deletes mock data merges, so the Netlify site built from `main` never points at a missing API. *(Builder's call.)*
+Each step lands as its own PR. The backend is live before the frontend PR that deletes mock data merges, so the Netlify site built from `main` never points at a missing API. _(Builder's call.)_
 
 ## Left to the builder
 

@@ -31,7 +31,11 @@ import {
   register,
   updateMonitor as updateApiMonitor,
 } from '../../lib/api-client';
-import { deliveries as demoDeliveries, incidents as demoIncidents, monitors as demoMonitors } from '../../lib/dashboard-data';
+import {
+  deliveries as demoDeliveries,
+  incidents as demoIncidents,
+  monitors as demoMonitors,
+} from '../../lib/dashboard-data';
 import type { Delivery, Incident, Monitor, NewMonitorInput } from '../../lib/dashboard-types';
 import {
   getIncidentsForPeriod,
@@ -259,7 +263,9 @@ export function DashboardWorkspace({ activePage, title, children }: DashboardWor
       tone: delivery.status === 'failed' ? 'danger' : delivery.status === 'skipped' ? 'warning' : 'success',
     })),
   ];
-  const unreadNotifications = notificationItems.filter((item) => item.tone === 'danger' || item.tone === 'warning').length;
+  const unreadNotifications = notificationItems.filter(
+    (item) => item.tone === 'danger' || item.tone === 'warning',
+  ).length;
   const averageLatency = Math.round(
     displayedMonitors.reduce((total, monitor) => total + monitor.latency, 0) / Math.max(displayedMonitors.length, 1),
   );
@@ -435,7 +441,9 @@ export function DashboardWorkspace({ activePage, title, children }: DashboardWor
                             router.push(item.tone === 'danger' ? '/incidents' : '/alerts');
                           }}
                         >
-                          <span className={cx(styles.notificationDot, styles[`notificationDot${capitalize(item.tone)}`])} />
+                          <span
+                            className={cx(styles.notificationDot, styles[`notificationDot${capitalize(item.tone)}`])}
+                          />
                           <span>
                             <strong>{item.title}</strong>
                             <small>{item.detail}</small>
@@ -456,7 +464,11 @@ export function DashboardWorkspace({ activePage, title, children }: DashboardWor
 
           {isCreateModalOpen && typeof document !== 'undefined'
             ? createPortal(
-                <div className={styles.modalBackdrop} role="presentation" onMouseDown={() => setIsCreateModalOpen(false)}>
+                <div
+                  className={styles.modalBackdrop}
+                  role="presentation"
+                  onMouseDown={() => setIsCreateModalOpen(false)}
+                >
                   <div
                     aria-modal="true"
                     className={styles.modalPanel}
@@ -471,7 +483,11 @@ export function DashboardWorkspace({ activePage, title, children }: DashboardWor
                     >
                       <CloseIcon />
                     </IconButton>
-                    <CreateMonitorCard isSubmitting={isCreating} errorMessage={createError} onCreate={handleCreateMonitor} />
+                    <CreateMonitorCard
+                      isSubmitting={isCreating}
+                      errorMessage={createError}
+                      onCreate={handleCreateMonitor}
+                    />
                   </div>
                 </div>,
                 document.body,
@@ -531,7 +547,15 @@ function CloseIcon() {
 
 function CalendarIcon() {
   return (
-    <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24">
+    <svg
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2"
+      viewBox="0 0 24 24"
+    >
       <path d="M8 2v4" />
       <path d="M16 2v4" />
       <path d="M3 10h18" />
@@ -542,7 +566,15 @@ function CalendarIcon() {
 
 function BellIcon() {
   return (
-    <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24">
+    <svg
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2"
+      viewBox="0 0 24 24"
+    >
       <path d="M12 4a6 6 0 0 0-6 6v4l-2 3h16l-2-3v-4a6 6 0 0 0-6-6Z" />
       <path d="M10 20a2 2 0 0 0 4 0" />
     </svg>
@@ -659,7 +691,9 @@ export function IncidentsPageContent() {
     });
   }, [incidentsForPeriod, query, statusFilter]);
   const selectedIncident =
-    filteredIncidents.find((incident) => incident.id === selectedIncidentId) ?? filteredIncidents[0] ?? incidentsForPeriod[0];
+    filteredIncidents.find((incident) => incident.id === selectedIncidentId) ??
+    filteredIncidents[0] ??
+    incidentsForPeriod[0];
   const statusTabs: Array<OpsIncidentStatus | 'All'> = ['All', 'Open', 'Resolved'];
 
   return (
@@ -720,10 +754,30 @@ export function AlertsPageContent() {
   return (
     <section className={styles.alertsPage}>
       <div className={styles.alertKpiGrid}>
-        <AlertKpi label="Delivery success" value={`${successRate}%`} detail={`${sentCount} sent notifications`} tone="success" />
-        <AlertKpi label="Cooldown skips" value={String(skippedCount)} detail="Noise suppression active" tone="warning" />
-        <AlertKpi label="Failed attempts" value={String(failedCount)} detail="Provider errors to review" tone={failedCount > 0 ? 'danger' : 'success'} />
-        <AlertKpi label="Active incidents" value={String(workspace.activeIncidents)} detail="Eligible for routing" tone="neutral" />
+        <AlertKpi
+          label="Delivery success"
+          value={`${successRate}%`}
+          detail={`${sentCount} sent notifications`}
+          tone="success"
+        />
+        <AlertKpi
+          label="Cooldown skips"
+          value={String(skippedCount)}
+          detail="Noise suppression active"
+          tone="warning"
+        />
+        <AlertKpi
+          label="Failed attempts"
+          value={String(failedCount)}
+          detail="Provider errors to review"
+          tone={failedCount > 0 ? 'danger' : 'success'}
+        />
+        <AlertKpi
+          label="Active incidents"
+          value={String(workspace.activeIncidents)}
+          detail="Eligible for routing"
+          tone="neutral"
+        />
       </div>
 
       <div className={styles.alertsGrid}>
@@ -735,7 +789,9 @@ export function AlertsPageContent() {
               status="Enabled"
               target="@statpulse-oncall"
               cooldown="5 min cooldown"
-              lastDelivery={workspace.deliveries.find((delivery) => delivery.channel.includes('Telegram'))?.time ?? 'No deliveries'}
+              lastDelivery={
+                workspace.deliveries.find((delivery) => delivery.channel.includes('Telegram'))?.time ?? 'No deliveries'
+              }
             />
             <AlertChannelCard
               type="Email"
@@ -743,7 +799,9 @@ export function AlertsPageContent() {
               status="Enabled"
               target="ops@statpulse.dev"
               cooldown="10 min digest window"
-              lastDelivery={workspace.deliveries.find((delivery) => delivery.channel.includes('Email'))?.time ?? 'No deliveries'}
+              lastDelivery={
+                workspace.deliveries.find((delivery) => delivery.channel.includes('Email'))?.time ?? 'No deliveries'
+              }
             />
           </div>
           <AlertDeliveryPanel deliveries={workspace.deliveries} />
@@ -759,8 +817,16 @@ export function AlertsPageContent() {
             </div>
             <div className={styles.routingSteps}>
               <RoutingStep index="1" title="Incident opened" detail="Monitor transitions to DOWN or DEGRADED." />
-              <RoutingStep index="2" title="Cooldown check" detail="Suppress repeated notifications for the same monitor." />
-              <RoutingStep index="3" title="Channel fan-out" detail="Send to Telegram first, email as secondary trail." />
+              <RoutingStep
+                index="2"
+                title="Cooldown check"
+                detail="Suppress repeated notifications for the same monitor."
+              />
+              <RoutingStep
+                index="3"
+                title="Channel fan-out"
+                detail="Send to Telegram first, email as secondary trail."
+              />
               <RoutingStep index="4" title="Resolution update" detail="Notify when resolvedAt is populated." />
             </div>
           </section>
@@ -796,7 +862,12 @@ export function GraphPageContent() {
         <PerformanceKpi label="P50 Latency" value={`${p50}ms`} delta="-8ms" tone="success" />
         <PerformanceKpi label="P95 Latency" value={`${p95}ms`} delta="+12ms" tone="danger" />
         <PerformanceKpi label="Throughput" value={`${(throughput / 1000).toFixed(1)}k`} delta="+2.3k" tone="success" />
-        <PerformanceKpi label="Error Rate" value={`${performanceData.errorRate.toFixed(2)}%`} delta="-0.08%" tone="success" />
+        <PerformanceKpi
+          label="Error Rate"
+          value={`${performanceData.errorRate.toFixed(2)}%`}
+          delta="-0.08%"
+          tone="success"
+        />
       </div>
 
       <div className={styles.performanceCharts}>
@@ -1041,12 +1112,24 @@ function RoutingStep({ index, title, detail }: { index: string; title: string; d
   );
 }
 
-function ChannelHealth({ name, sent, failed, latency }: { name: string; sent: number; failed: number; latency: string }) {
+function ChannelHealth({
+  name,
+  sent,
+  failed,
+  latency,
+}: {
+  name: string;
+  sent: number;
+  failed: number;
+  latency: string;
+}) {
   return (
     <div className={styles.channelHealthItem}>
       <div>
         <strong>{name}</strong>
-        <p>{sent} sent / {failed} failed</p>
+        <p>
+          {sent} sent / {failed} failed
+        </p>
       </div>
       <span>{latency}</span>
     </div>
@@ -1178,7 +1261,17 @@ function LineChart({ labels, series, valueFormatter, valueSuffix = '' }: LineCha
                 {series.map((item) => {
                   const value = item.values[activeIndex] ?? 0;
                   const point = getPointPosition(value, activeIndex, item.values);
-                  return <circle key={item.label} cx={point.x} cy={point.y} r="5" fill="#ffffff" stroke={item.color} strokeWidth="3" />;
+                  return (
+                    <circle
+                      key={item.label}
+                      cx={point.x}
+                      cy={point.y}
+                      r="5"
+                      fill="#ffffff"
+                      stroke={item.color}
+                      strokeWidth="3"
+                    />
+                  );
                 })}
                 <rect
                   x={tooltipX}
@@ -1220,7 +1313,15 @@ function useDashboardWorkspace() {
 
 function SearchIcon() {
   return (
-    <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24">
+    <svg
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2"
+      viewBox="0 0 24 24"
+    >
       <circle cx="11" cy="11" r="7" />
       <path d="m20 20-3.5-3.5" />
     </svg>
@@ -1229,7 +1330,15 @@ function SearchIcon() {
 
 function FilterIcon() {
   return (
-    <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24">
+    <svg
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2"
+      viewBox="0 0 24 24"
+    >
       <path d="M4 5h16l-6 7v5l-4 2v-7Z" />
     </svg>
   );
@@ -1237,7 +1346,15 @@ function FilterIcon() {
 
 function ClockIcon() {
   return (
-    <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24">
+    <svg
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2"
+      viewBox="0 0 24 24"
+    >
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7v5l3 2" />
     </svg>

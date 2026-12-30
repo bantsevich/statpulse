@@ -33,6 +33,7 @@
 ### Task 1: Integration test harness
 
 **Files:**
+
 - Create: `.env.test` (committed; local test values only: `DATABASE_URL=postgresql://statpulse:statpulse_local_password@localhost:5432/statpulse_test`, `REDIS_URL=redis://localhost:6379/1`, `JWT_SECRET=test-secret-not-for-production`, `LOG_LEVEL=silent`)
 - Create: `apps/backend-api/vitest.config.ts`, `apps/backend-api/vitest.integration.config.ts`
 - Create: `apps/backend-api/src/test/global-setup.ts`, `apps/backend-api/src/test/db.ts`
@@ -40,6 +41,7 @@
 - Modify: `apps/backend-api/package.json`, root `package.json`, `.github/workflows/ci.yml`, `README.md` (one "Integration tests" subsection)
 
 **Interfaces:**
+
 - Produces: `resetDatabase(): Promise<void>` in `src/test/db.ts` (truncates `"AlertDeliveryLog","AlertChannel","Incident","MonitorResult","Monitor","User"` with `CASCADE`); script `npm run test:integration` (root runs `dotenv -e .env.test -- npm run test:integration --workspaces --if-present`).
 
 - [ ] **Step 1:** Create branch `feat/backend-production-basics`. Add devDependencies `supertest`, `@types/supertest`, `tsx` to `@statpulse/api`.
@@ -64,17 +66,19 @@ it('GET /health returns ok', async () => {
 ### Task 2: Structured logging, readiness, graceful shutdown (API)
 
 **Files:**
+
 - Create: `apps/backend-api/src/shared/logger.ts`, `apps/backend-api/src/shared/http/readiness.ts`, `apps/backend-api/src/shared/http/readiness.test.ts`
 - Modify: `src/app.ts`, `src/index.ts`, `src/shared/http/error-handler.ts`, `src/modules/monitors/monitor.service.ts` (replace `console.log`), `src/config/env.ts`, `src/app.int.test.ts`
 
 **Interfaces:**
+
 - Produces: `logger` (pino instance, level from env `LOG_LEVEL`, default `info`); `checkReadiness(checks: Record<string, () => Promise<unknown>>): Promise<{ ready: boolean; checks: Record<string, 'ok' | 'fail'> }>`.
 
 - [ ] **Step 1: Write failing unit tests** in `readiness.test.ts`:
   - `all checks ok → { ready: true, checks: { db: 'ok', redis: 'ok' } }`
   - `a rejecting check → ready: false and that check 'fail'` (the other stays `'ok'`).
 - [ ] **Step 2:** Run `npm test --workspace=@statpulse/api` → FAIL.
-- [ ] **Step 3:** Implement `checkReadiness` with `Promise.allSettled`. Add `GET /ready` in `app.ts`: checks `db: () => prisma.$queryRaw\`SELECT 1\``, `redis: async () => (await monitorQueue.client).ping()`; 200 with the result when ready, 503 otherwise. Add `pino-http` with `logger` (skip `/health` and `/ready` via `autoLogging.ignore`). Error handler logs with `logger.error({ err }, ...)` and returns `"Unexpected API error"` for non-`AppError` (no internal messages leak on 500).
+- [ ] **Step 3:** Implement `checkReadiness` with `Promise.allSettled`. Add `GET /ready` in `app.ts`: checks `db: () => prisma.$queryRaw\`SELECT 1\``, `redis: async () => (await monitorQueue.client).ping()`; 200 with the result when ready, 503 otherwise. Add `pino-http`with`logger`(skip`/health`and`/ready`via`autoLogging.ignore`). Error handler logs with `logger.error({ err }, ...)`and returns`"Unexpected API error"` for non-`AppError` (no internal messages leak on 500).
 - [ ] **Step 4:** Run unit tests → PASS. Add int test `GET /ready returns 200 with db and redis ok`; run `npm run test:integration` → PASS.
 - [ ] **Step 5:** `index.ts`: keep the `server` from `app.listen`; on `SIGTERM`/`SIGINT` log, `server.close()`, then `monitorQueue.close()`, `prisma.$disconnect()`, `process.exit(0)`; force-exit with code 1 after 10 s. Replace all `console.*` in `apps/backend-api/src` with `logger`.
 - [ ] **Step 6:** Commit `feat(api): structured logs, readiness, graceful shutdown`.
@@ -84,10 +88,12 @@ it('GET /health returns ok', async () => {
 ### Task 3: Security headers, CORS, trusted client IP, auth rate limits
 
 **Files:**
+
 - Create: `apps/backend-api/src/shared/http/client-ip.ts`, `client-ip.test.ts`, `apps/backend-api/src/shared/http/rate-limits.ts`, `apps/backend-api/src/modules/auth/auth.int.test.ts`
 - Modify: `src/app.ts`, `src/modules/auth/auth.routes.ts`, `src/config/env.ts`, `.env.example`
 
 **Interfaces:**
+
 - Consumes: `logger` (Task 2).
 - Produces: `getClientIp(req: Request, proxySecret: string | undefined): string`; `loginLimiter`, `registerLimiter`, `demoLimiter` (express-rate-limit, `keyGenerator: (req) => getClientIp(req, env.proxySecret)`); env `CORS_ORIGIN` (comma-separated), `PROXY_SECRET` (optional).
 
@@ -105,11 +111,13 @@ it('GET /health returns ok', async () => {
 ### Task 4: Abuse limits and secret-free channel responses
 
 **Files:**
+
 - Modify: `src/modules/monitors/monitor.validation.ts` (`MIN_INTERVAL_SECONDS = 60`), `monitor.validation.test.ts`, `monitor.service.ts`, `monitor.repository.ts`, `src/config/env.ts`, `.env.example`
 - Create: `src/modules/monitors/monitor.int.test.ts`, `src/modules/alert-channels/alert-channel.int.test.ts`
 - Create: `src/test/auth.ts` with `createActiveUser(email?: string): Promise<{ id: string; token: string }>` (inserts an ACTIVE user via Prisma and signs with `issueAuthToken`; after Task 6 it sets `status: 'ACTIVE'` explicitly)
 
 **Interfaces:**
+
 - Produces: `countUserMonitors(userId: string): Promise<number>` in `monitor.repository.ts`; `createActiveUser` test helper used by all later int tests.
 
 - [ ] **Step 1: Failing tests:** unit `normalizeIntervalSeconds(59)` throws `intervalSeconds must be at least 60`; int `creating the 11th monitor returns 403 "Monitor limit reached (10)"`; int `GET /alert-channels never includes botToken` (create a TELEGRAM channel, assert `JSON.stringify(res.body)` does not contain the token value and `botTokenConfigured === true`).
@@ -121,10 +129,12 @@ it('GET /health returns ok', async () => {
 ### Task 5: `@statpulse/notifications` package
 
 **Files:**
+
 - Create: `packages/notifications/package.json` (name `@statpulse/notifications`, scripts like `@statpulse/url-safety`), `tsconfig.json`, `tsconfig.build.json`, `src/index.ts`, `src/index.test.ts`
 - Modify: `apps/worker/src/alert-delivery.ts`, `apps/worker/package.json`, `apps/backend-api/package.json`
 
 **Interfaces:**
+
 - Produces:
   - `sendTelegramMessage(input: { botToken: string; chatId: string; text: string }): Promise<string>` — throws `Error('Telegram delivery failed: <status> <body>')` on non-2xx.
   - `sendChannelMessage(channel: { type: 'TELEGRAM' | 'EMAIL'; config: unknown }, text: string): Promise<string>` — EMAIL returns `'Email delivery logged locally'` (no SMTP, per non-goals).
@@ -138,11 +148,13 @@ it('GET /health returns ok', async () => {
 ### Task 6: User status, roles and registration on request
 
 **Files:**
+
 - Modify: `packages/database/prisma/schema.prisma`; Create migration `packages/database/prisma/migrations/20261230000000_user_access_control/migration.sql`
 - Modify: `src/modules/auth/auth.repository.ts`, `auth.service.ts`, `auth.controller.ts`, `auth.middleware.ts`, `auth.validation.ts`, `auth.validation.test.ts` (create if missing), `auth.int.test.ts`, `src/test/auth.ts`, all routers using `requireAuth`
 - Create: `src/modules/auth/admin-notifier.ts`
 
 **Interfaces:**
+
 - Consumes: `sendTelegramMessage` (Task 5), `logger` (Task 2), `registerLimiter` (Task 3).
 - Produces:
   - Prisma: `enum UserRole { USER ADMIN }`, `enum UserStatus { PENDING ACTIVE REJECTED }`, `User.role UserRole @default(USER)`, `User.status UserStatus @default(PENDING)`, `User.isDemo Boolean @default(false)`, `User.reason String?`, `@@index([status, createdAt])`.
@@ -158,7 +170,7 @@ it('GET /health returns ok', async () => {
   - `login while PENDING returns 403 "Your access request is awaiting approval"`; `login while REJECTED returns 403 "Your access request was declined"`.
   - `rejects a token whose user is no longer ACTIVE` (ACTIVE user gets token → set status REJECTED in DB → `GET /monitors` 403).
   - `register returns 503 "Registration requests are temporarily closed" when MAX_PENDING_REGISTRATIONS pending exist` (insert 50 PENDING users with `prisma.user.createMany`, then register once more; no env overrides).
-- [ ] **Step 3:** Run → FAIL. **Step 4:** Implement: `registerUser` stores `reason`, returns `{ status: 'PENDING' }`, calls `notifyAdmin(\`New access request: ${email}\n${reason ?? ''}\`)` without awaiting failures; controller responds 202. `loginUser` checks status after the password check. `meController` returns `role` and `isDemo`. `createActiveUser` sets `status: 'ACTIVE'`.
+- [ ] **Step 3:** Run → FAIL. **Step 4:** Implement: `registerUser` stores `reason`, returns `{ status: 'PENDING' }`, calls `notifyAdmin(\`New access request: ${email}\n${reason ?? ''}\`)`without awaiting failures; controller responds 202.`loginUser`checks status after the password check.`meController`returns`role`and`isDemo`. `createActiveUser`sets`status: 'ACTIVE'`.
 - [ ] **Step 5:** Run unit + int → PASS. Commit `feat(api): registration on request with user status`.
 
 ---
@@ -166,10 +178,12 @@ it('GET /health returns ok', async () => {
 ### Task 7: Demo account
 
 **Files:**
+
 - Create: `src/modules/auth/demo-guard.ts`, `src/scripts/seed-demo.ts`, `src/modules/auth/demo.int.test.ts`
 - Modify: `auth.routes.ts`, `auth.controller.ts`, `auth.service.ts`, `monitor.routes.ts`, `alert-channel.routes.ts`, `src/config/env.ts`, API `package.json`, root `package.json`, `.env.example`
 
 **Interfaces:**
+
 - Consumes: `AuthContext.isDemo` (Task 6), `demoLimiter` (Task 3).
 - Produces: `rejectDemoWrites` middleware (after `requireAuth`; non-GET/HEAD from `isDemo` → 403 `The demo account is read-only`); `POST /auth/demo` → `{ data: { user, token } }` for the user with `email = env.demoUserEmail` (default `demo@statpulse.dev`) and `isDemo = true`, 404 `Demo is not available` if absent; root script `db:seed:demo` → `dotenv -e .env -- npm run seed:demo --workspace=@statpulse/api`, API script `"seed:demo": "tsx src/scripts/seed-demo.ts"`.
 
@@ -186,10 +200,12 @@ it('GET /health returns ok', async () => {
 ### Task 8: Admin approval endpoints
 
 **Files:**
+
 - Create: `src/modules/admin/admin.routes.ts`, `admin.controller.ts`, `admin.service.ts`, `admin.repository.ts`, `admin.validation.ts`, `admin.validation.test.ts`, `admin.int.test.ts`, `src/modules/auth/require-admin.ts`, `src/scripts/make-admin.ts`
 - Modify: `src/app.ts`, API `package.json`, root `package.json`
 
 **Interfaces:**
+
 - Consumes: `requireAuth`, `AuthContext.role` (Task 6).
 - Produces: `requireAdmin` (403 `Admin access required` unless `role === 'ADMIN'`); `GET /admin/users?status=PENDING|ACTIVE|REJECTED` (default `PENDING`, newest first, fields `id, email, reason, status, createdAt`); `PATCH /admin/users/:id` with `{ status: 'ACTIVE' | 'REJECTED' }` → updated user; `normalizeUserStatusFilter(value: unknown)`, `normalizeStatusChange(value: unknown)`; root script `user:make-admin` → `dotenv -e .env -- npm run make-admin --workspace=@statpulse/api --`, API `"make-admin": "tsx src/scripts/make-admin.ts"` (takes the email argument, sets `role: ADMIN, status: ACTIVE`, exits 1 with a message if the user does not exist).
 
@@ -201,11 +217,13 @@ it('GET /health returns ok', async () => {
 ### Task 9: Read endpoints for the UI and channel test-send
 
 **Files:**
+
 - Create migration `packages/database/prisma/migrations/20261230010000_realtime_five_minute_metrics/migration.sql`: `ALTER MATERIALIZED VIEW "MonitorResultFiveMinuteMetrics" SET (timescaledb.materialized_only = false);` (real-time aggregate: fresh data without waiting for the refresh policy)
 - Create: `src/modules/monitors/uptime.ts`, `uptime.test.ts`; `src/modules/incidents/incident.routes.ts`, `incident.controller.ts`, `incident.service.ts`, `incident.repository.ts`, `incident.validation.ts`, `incident.int.test.ts`
 - Modify: `monitor.repository.ts`, `monitor.service.ts`, `monitor.controller.ts`, `monitor.routes.ts`, `monitor.int.test.ts`, `alert-channel.routes.ts`, `alert-channel.controller.ts`, `alert-channel.service.ts`, `alert-channel.int.test.ts`, `src/app.ts`
 
 **Interfaces:**
+
 - Consumes: `sendChannelMessage` (Task 5), `rejectDemoWrites` (Task 7).
 - Produces:
   - `type UptimeBucket = { bucketStart: Date; checkCount: number; availability: number | null }`.
@@ -232,10 +250,12 @@ it('GET /health returns ok', async () => {
 ### Task 10: Worker logging, health, graceful shutdown, DB-level incident test
 
 **Files:**
+
 - Create: `apps/worker/src/logger.ts`, `apps/worker/src/check-result.ts`, `apps/worker/src/health-server.ts`, `apps/worker/src/check-result.int.test.ts`, `apps/worker/vitest.config.ts`, `apps/worker/vitest.integration.config.ts`
 - Modify: `apps/worker/src/index.ts`, `apps/worker/src/alert-delivery.ts`, `apps/worker/package.json`, `.env.example`
 
 **Interfaces:**
+
 - Consumes: `.env.test`, `global-setup` approach from Task 1 (copy the `_test` guard + `migrate deploy`; a 15-line duplicate is cheaper than a shared test package).
 - Produces: `saveCheckResult(result: CheckResult): Promise<void>` exported from `check-result.ts` (moved unchanged from `index.ts`); `startHealthServer(port: number, isReady: () => Promise<boolean>): http.Server` serving `GET /health` (200) and `GET /ready` (200/503; ready = DB `SELECT 1` ok and the BullMQ worker is running); env `WORKER_HEALTH_PORT` default 3002.
 

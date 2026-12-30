@@ -12,7 +12,9 @@ export function ConnectionBanner({ mode, message, userEmail, onRefresh, onLogout
   return (
     <section className={styles.banner} data-mode={mode}>
       <div>
-        <p className={styles.label}>{mode === 'live' ? 'Local workspace' : mode === 'loading' ? 'Syncing' : 'Demo data'}</p>
+        <p className={styles.label}>
+          {mode === 'live' ? 'Local workspace' : mode === 'loading' ? 'Syncing' : 'Demo data'}
+        </p>
         <p className={styles.message}>{userEmail ? `${message} Signed in as ${userEmail}.` : message}</p>
       </div>
       <div className={styles.actions}>

@@ -170,8 +170,8 @@ function MonitorSettings({ monitor, isSaving, errorMessage, onUpdate, onDelete }
           disabled={isSaving}
           onClick={() => void onDelete(monitor.id)}
         >
-        Delete
-      </Button>
+          Delete
+        </Button>
       }
     />
   );

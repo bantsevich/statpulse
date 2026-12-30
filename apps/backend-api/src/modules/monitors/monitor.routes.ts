@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../../shared/http/async-handler';
 import { requireAuth } from '../auth/auth.middleware';
+import { rejectDemoWrites } from '../auth/demo-guard';
 import {
   createMonitorController,
   deleteMonitorController,
@@ -13,7 +14,7 @@ import {
 
 export const monitorRouter = Router();
 
-monitorRouter.use(requireAuth);
+monitorRouter.use(requireAuth, rejectDemoWrites);
 monitorRouter.get('/', asyncHandler(listMonitorsController));
 monitorRouter.post('/', asyncHandler(createMonitorController));
 monitorRouter.get('/:id/results', asyncHandler(listMonitorResultsController));

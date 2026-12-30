@@ -18,4 +18,5 @@ export const env = {
   maxPendingRegistrations: Number(process.env.MAX_PENDING_REGISTRATIONS || 50),
   adminTelegramBotToken: process.env.ADMIN_TELEGRAM_BOT_TOKEN || undefined,
   adminTelegramChatId: process.env.ADMIN_TELEGRAM_CHAT_ID || undefined,
+  demoUserEmail: process.env.DEMO_USER_EMAIL || 'demo@statpulse.dev',
 };

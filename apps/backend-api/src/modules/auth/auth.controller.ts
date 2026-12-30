@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { getAuthContext } from './auth.middleware';
-import { getCurrentUser, loginUser, registerUser } from './auth.service';
+import { getCurrentUser, loginDemo, loginUser, registerUser } from './auth.service';
 
 export async function registerController(req: Request, res: Response) {
   const result = await registerUser({
@@ -19,6 +19,10 @@ export async function loginController(req: Request, res: Response) {
   });
 
   res.json({ data: result });
+}
+
+export async function demoController(_req: Request, res: Response) {
+  res.json({ data: await loginDemo() });
 }
 
 export async function meController(req: Request, res: Response) {

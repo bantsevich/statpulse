@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../../shared/http/async-handler';
 import { requireAuth } from '../auth/auth.middleware';
+import { rejectDemoWrites } from '../auth/demo-guard';
 import {
   createAlertChannelController,
   deleteAlertChannelController,
@@ -11,7 +12,7 @@ import {
 
 export const alertChannelRouter = Router();
 
-alertChannelRouter.use(requireAuth);
+alertChannelRouter.use(requireAuth, rejectDemoWrites);
 alertChannelRouter.get('/', asyncHandler(listAlertChannelsController));
 alertChannelRouter.post('/', asyncHandler(createAlertChannelController));
 alertChannelRouter.get('/deliveries', asyncHandler(listAlertDeliveryLogsController));

@@ -49,6 +49,19 @@ export async function loginUser(input: { email: unknown; password: unknown }) {
   };
 }
 
+export async function loginDemo() {
+  const user = await findUserByEmail(env.demoUserEmail);
+
+  if (!user || !user.isDemo || user.status !== 'ACTIVE') {
+    throw new AppError('Demo is not available', 404);
+  }
+
+  return {
+    user: { id: user.id, email: user.email, role: user.role, isDemo: user.isDemo, createdAt: user.createdAt },
+    token: issueAuthToken(user),
+  };
+}
+
 export async function getCurrentUser(userId: string) {
   const user = await findUserById(userId);
 

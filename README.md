@@ -256,6 +256,20 @@ curl -X PATCH http://localhost:3001/monitors/<monitor-id> \
   -d '{"isActive":false}'
 ```
 
+## Integration Tests
+
+Integration tests (`*.int.test.ts`) run the real API against a separate `statpulse_test` database and Redis DB 1, configured in `.env.test`. Create the test database once:
+
+```bash
+docker exec statpulse-postgres-dev createdb -U statpulse statpulse_test
+```
+
+Run them (migrations are applied automatically):
+
+```bash
+npm run test:integration
+```
+
 ## Development Commands
 
 ```bash

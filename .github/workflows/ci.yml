@@ -50,7 +50,7 @@ jobs:
 
       # Apps import workspace packages from dist/, so build them before typecheck and tests.
       - name: Build workspace packages
-        run: npm run build --workspace=@statpulse/database --workspace=@statpulse/url-safety
+        run: npm run build --workspace=@statpulse/database --workspace=@statpulse/url-safety --workspace=@statpulse/notifications
 
       - name: Check formatting
         run: npm run format:check

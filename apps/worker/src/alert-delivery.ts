@@ -1,4 +1,5 @@
-import { AlertDeliveryStatus, AlertChannelType, prisma } from '@statpulse/database';
+import { AlertDeliveryStatus, prisma } from '@statpulse/database';
+import { sendChannelMessage } from '@statpulse/notifications';
 import { AlertEvent, DeliverableAlertChannel, formatAlertMessage, shouldSkipForCooldown } from './alert-events';
 
 export async function deliverAlertEvent(event: AlertEvent) {
@@ -44,35 +45,6 @@ async function deliverToChannel(event: AlertEvent, channel: DeliverableAlertChan
   } catch (error) {
     await createDeliveryLog(event, channel.id, AlertDeliveryStatus.FAILED, message, getErrorMessage(error));
   }
-}
-
-async function sendChannelMessage(channel: DeliverableAlertChannel, message: string) {
-  const config = channel.config as Record<string, unknown>;
-
-  if (channel.type === AlertChannelType.TELEGRAM) {
-    const botToken = String(config.botToken || '');
-    const chatId = String(config.chatId || '');
-    const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: message,
-        disable_web_page_preview: true,
-      }),
-    });
-
-    const responseText = await response.text();
-
-    if (!response.ok) {
-      throw new Error(`Telegram delivery failed: ${response.status} ${responseText}`);
-    }
-
-    return responseText;
-  }
-
-  console.log(`[Alert email:${String(config.email || 'unknown')}] ${message}`);
-  return 'Email delivery logged locally';
 }
 
 function createDeliveryLog(

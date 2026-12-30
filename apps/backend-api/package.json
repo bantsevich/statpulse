@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@statpulse/database": "1.0.0",
+    "@statpulse/notifications": "1.0.0",
     "@statpulse/url-safety": "1.0.0",
     "bullmq": "^5.7.0",
     "cors": "^2.8.5",

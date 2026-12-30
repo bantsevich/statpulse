@@ -13,10 +13,11 @@
   },
   "dependencies": {
     "@statpulse/database": "1.0.0",
+    "@statpulse/notifications": "1.0.0",
     "@statpulse/url-safety": "1.0.0",
     "bullmq": "^5.7.0",
-    "undici": "^6.10.0",
-    "dotenv": "^16.4.0"
+    "dotenv": "^16.4.0",
+    "undici": "^6.10.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

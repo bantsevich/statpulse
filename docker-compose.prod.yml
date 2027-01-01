@@ -121,6 +121,8 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?}
       PGDATABASE: statpulse
       BACKUP_S3_URI: ${BACKUP_S3_URI:?}
+      # The AWS CLI in the container has no default region.
+      AWS_REGION: ${AWS_REGION:-}
     depends_on:
       postgres: { condition: service_healthy }
 

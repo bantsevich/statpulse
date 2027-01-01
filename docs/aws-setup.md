@@ -48,6 +48,7 @@ For each repository, add **Lifecycle policy → Create rule**: "Image count more
 
 **S3 → Create bucket** named `<BACKUP_BUCKET>`:
 
+- Bucket type: General purpose. Bucket namespace: **Global namespace** (the ARN in the instance policy assumes a plain bucket name). Adding the account id to the name, e.g. `statpulse-backups-<ACCOUNT_ID>`, keeps it unique.
 - Block all public access: on (the default). Versioning: off. Encryption: SSE-S3 (the default).
 - **Management → Create lifecycle rule** `expire-daily-backups`: prefix `daily/`, action "Expire current versions of objects" after 30 days.
 
@@ -60,6 +61,7 @@ For each repository, add **Lifecycle policy → Create rule**: "Image count more
 1. **IAM → Policies → Create policy → JSON**. Paste `infra/iam/instance-policy.json` with `<REGION>`, `<ACCOUNT_ID>` and `<BACKUP_BUCKET>` replaced. Name it `statpulse-instance`.
 2. **IAM → Roles → Create role → AWS service → EC2**. Attach `statpulse-instance` and the AWS managed `AmazonSSMManagedInstanceCore` (needed for Session Manager). Name the role `statpulse-instance`.
 3. Check the **Trust relationships** tab: it should match `infra/iam/instance-trust.json`.
+4. Check the **Permissions** tab lists both policies. Searching for the second policy can clear the checkbox on the first; if one is missing, **Add permissions → Attach policies**.
 
 Why a role: the instance gets short-lived credentials from the metadata service, so no access keys ever live on the box. The policy allows only pulling the four images, writing under `daily/` in the bucket, reading `/statpulse/prod/*`, and writing to one log group. SecureString parameters use the AWS managed key `aws/ssm`, which SSM is allowed to use on the role's behalf, so the role needs no `kms:` permissions.
 
@@ -97,11 +99,14 @@ Step 3 (CI/CD) replaces `:latest` with the commit hash.
 
 **EC2 → Launch instance**:
 
-- Name `statpulse`, AMI **Amazon Linux 2023 (64-bit Arm)**, type `t4g.small`.
+- Name `statpulse`, AMI **Amazon Linux 2023**. Switch **Architecture** under the AMI to **64-bit (Arm)**; the type list shows only x86 types until you do. Type `t4g.small`.
 - Key pair: **Proceed without a key pair** (Session Manager replaces SSH).
-- Network: default VPC, public subnet, auto-assign public IP on, security group `statpulse-web`.
-- Storage: 20 GiB gp3.
+- Leave **Default AWS service access** unchecked: the instance uses the `statpulse-instance` role instead.
+- Network: default VPC, public subnet, auto-assign public IP on. **Select existing security group** → `statpulse-web` (the default "Create security group" opens SSH to the world).
+- Storage: change the default 8 to 20 GiB gp3.
 - **Advanced details → IAM instance profile**: `statpulse-instance`.
+
+Within a minute or two the instance should show as **Online** in **Systems Manager → Fleet Manager**; if it does not, the role is missing `AmazonSSMManagedInstanceCore`.
 
 Then **Elastic IPs → Allocate → Associate** it with the instance, so the address survives stop/start. An Elastic IP that is not attached to a running instance is billed, so release it in teardown.
 

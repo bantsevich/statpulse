@@ -1,0 +1,133 @@
+# Production stack. Values come from .env (rendered from SSM on EC2, infra/smoke.env for the smoke test).
+# On EC2 it is combined with docker-compose.aws.yml, which sends logs to CloudWatch.
+x-app-env: &app-env
+  DATABASE_URL: postgresql://statpulse:${POSTGRES_PASSWORD:?}@postgres:5432/statpulse
+  REDIS_URL: redis://redis:6379
+
+services:
+  postgres:
+    image: timescale/timescaledb:2.17.2-pg15
+    command: postgres -c shared_buffers=256MB
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: statpulse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: statpulse
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U statpulse -d statpulse']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    image: ${MIGRATE_IMAGE:?}
+    build: { context: ., target: migrate }
+    restart: 'no'
+    environment: *app-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    image: ${API_IMAGE:?}
+    build: { context: ., target: api }
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      PORT: 3001
+      JWT_SECRET: ${JWT_SECRET:?}
+      PROXY_SECRET: ${PROXY_SECRET:?}
+      CORS_ORIGIN: ${CORS_ORIGIN:?}
+      ADMIN_TELEGRAM_BOT_TOKEN: ${ADMIN_TELEGRAM_BOT_TOKEN:-}
+      ADMIN_TELEGRAM_CHAT_ID: ${ADMIN_TELEGRAM_CHAT_ID:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3001/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  worker:
+    image: ${WORKER_IMAGE:?}
+    build: { context: ., target: worker }
+    restart: unless-stopped
+    # The worker waits up to 30s for in-flight checks on SIGTERM; Docker's default is 10s.
+    stop_grace_period: 35s
+    environment:
+      <<: *app-env
+      WORKER_HEALTH_PORT: 3002
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3002/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?}
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on:
+      api: { condition: service_healthy }
+
+  backup:
+    image: ${BACKUP_IMAGE:?}
+    build: { context: ., target: backup }
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: statpulse
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: statpulse
+      BACKUP_S3_URI: ${BACKUP_S3_URI:?}
+      # The AWS CLI in the container has no default region.
+      AWS_REGION: ${AWS_REGION:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  redisdata:
+  caddydata:
+  caddyconfig:

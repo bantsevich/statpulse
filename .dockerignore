@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/.next
+.env*
+!.env.example
+.git
+.github
+.superpowers
+.claude
+.openai
+docs
+apps/frontend
+!apps/frontend/package.json
+**/*.test.ts
+**/src/test

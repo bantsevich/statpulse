@@ -56,3 +56,6 @@ test-results/
 
 # Turbo / Build cache
 .turbo/
+
+# Throwaway values for the production smoke test, no real secrets
+!infra/smoke.env

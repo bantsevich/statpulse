@@ -1,0 +1,17 @@
+# EC2-only overlay: every container logs to CloudWatch group /statpulse/prod, one stream per container.
+# The group is created by hand with 14-day retention (docs/aws-setup.md).
+x-logging: &cloudwatch
+  driver: awslogs
+  options:
+    awslogs-region: ${AWS_REGION:?}
+    awslogs-group: /statpulse/prod
+    tag: '{{.Name}}'
+
+services:
+  postgres: { logging: *cloudwatch }
+  redis: { logging: *cloudwatch }
+  migrate: { logging: *cloudwatch }
+  api: { logging: *cloudwatch }
+  worker: { logging: *cloudwatch }
+  caddy: { logging: *cloudwatch }
+  backup: { logging: *cloudwatch }

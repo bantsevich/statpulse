@@ -35,4 +35,14 @@ backup_out=$(compose run --rm -e PGHOST=no-such-host backup --once 2>&1) && fail
 grep -q 'uploaded' <<<"$backup_out" && fail "failed backup claimed an upload"
 compose run --rm --entrypoint pg_dump backup --version | grep -q ' 15\.' || fail "backup image must ship pg_dump 15"
 
+# A failing migration must leave the running api in place (deploy.sh runs the same rollout).
+docker build -q -t statpulse-migrate:broken - >/dev/null <<<$'FROM alpine:3\nCMD ["false"]'
+docker tag statpulse-api:local statpulse-api:next
+docker tag statpulse-worker:local statpulse-worker:next
+MIGRATE_IMAGE=statpulse-migrate:broken API_IMAGE=statpulse-api:next WORKER_IMAGE=statpulse-worker:next \
+  bash infra/rollout.sh -p statpulse-smoke --env-file infra/smoke.env -f docker-compose.prod.yml >/dev/null 2>&1 &&
+  fail "rollout with a failing migration must fail"
+[ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/ready)" = 200 ] ||
+  fail "a failing migration took the running api down"
+
 echo "SMOKE OK"

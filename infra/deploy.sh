@@ -20,9 +20,10 @@ set +a
 registry="${API_IMAGE%%/*}"
 aws ecr get-login-password | docker login --username AWS --password-stdin "$registry" >/dev/null
 
-compose() { docker compose -p statpulse -f docker-compose.prod.yml -f docker-compose.aws.yml "$@"; }
+compose_args=(-p statpulse -f docker-compose.prod.yml -f docker-compose.aws.yml)
+compose() { docker compose "${compose_args[@]}" "$@"; }
 compose pull --quiet
-compose up -d --wait --remove-orphans
+bash infra/rollout.sh "${compose_args[@]}"
 
 for _ in $(seq 1 60); do
   if [ "$(curl -s -o /dev/null -w '%{http_code}' "https://$API_DOMAIN/ready")" = 200 ]; then

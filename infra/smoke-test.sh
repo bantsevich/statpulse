@@ -29,4 +29,10 @@ curl -sk -X POST https://localhost/auth/demo -H 'X-Forwarded-For: 1.2.3.4' | jq 
 compose restart postgres redis >/dev/null
 wait_ready
 
+backup_out=$(compose run --rm -e BACKUP_S3_URI= backup --once 2>&1) && fail "backup without BACKUP_S3_URI must fail"
+grep -q 'BACKUP_S3_URI is required' <<<"$backup_out" || fail "backup did not explain the missing BACKUP_S3_URI: $backup_out"
+backup_out=$(compose run --rm -e PGHOST=no-such-host backup --once 2>&1) && fail "backup with an unreachable database must fail"
+grep -q 'uploaded' <<<"$backup_out" && fail "failed backup claimed an upload"
+compose run --rm --entrypoint pg_dump backup --version | grep -q ' 15\.' || fail "backup image must ship pg_dump 15"
+
 echo "SMOKE OK"

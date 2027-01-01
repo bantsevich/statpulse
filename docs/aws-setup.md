@@ -27,7 +27,16 @@ You need the CLI to push images. Prefer IAM Identity Center, which gives short-l
 1. **IAM Identity Center → Enable**.
 2. Create a user for yourself.
 3. Assign it to your account with the `AdministratorAccess` permission set.
-4. On the laptop, run `aws configure sso` and pick that account and role. Check with `aws sts get-caller-identity`.
+4. On the laptop, run `aws configure sso --profile statpulse` and pick that account and role. Check with `aws sts get-caller-identity --profile statpulse`.
+
+**On the Free plan** Identity Center is unavailable; use an IAM user for programmatic access instead:
+
+1. **IAM → Users → Create user** `statpulse-cli`. Leave "Provide user access to the AWS Management Console" unchecked.
+2. **Attach policies directly → `AdministratorAccess`** → Create user.
+3. Open the user → **Security credentials → Create access key → Command Line Interface (CLI)**. The secret is shown once.
+4. On the laptop, run `aws configure --profile statpulse` (region from section 1, output `json`) and check with `aws sts get-caller-identity --profile statpulse`.
+
+The key is long-lived and has full rights: keep it only in `~/.aws`, and narrow or deactivate it once the first deploy is done.
 
 ## 3. ECR repositories
 

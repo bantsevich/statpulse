@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prints every SSM parameter under <path> as KEY=value (KEY = last segment of the name), for Compose's .env.
-# Values are never echoed in errors. Values with newlines, quotes, `$` or backticks are refused:
-# Compose would misread them.
+# Values are never echoed in errors. deploy.sh sources the result as shell, so values are limited to
+# letters, digits and . _ : / @ , + = - (URLs, image names, tokens, hex secrets); anything else is refused.
 set -euo pipefail
 path="${1:?usage: render-env.sh <ssm-path>}"
 
@@ -22,7 +22,7 @@ while IFS= read -r line; do
   name="${line%%$'\t'*}"
   value="${line#*$'\t'}"
   last_name="$name"
-  if [[ "$value" == *[\"\'\$\`]* ]]; then
+  if [[ ! "$value" =~ ^[A-Za-z0-9._:/@,+=-]+$ ]]; then
     echo "render-env: invalid value in parameter $name" >&2
     exit 1
   fi

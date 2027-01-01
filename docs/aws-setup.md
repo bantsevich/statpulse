@@ -54,7 +54,7 @@ Why a role: the instance gets short-lived credentials from the metadata service,
 
 ## 7. Parameters (secrets and settings)
 
-**Systems Manager → Parameter Store → Create parameter**, tier Standard. `deploy.sh` turns every parameter under `/statpulse/prod/` into a line of `.env`. Values must not contain quotes, `$`, backticks or newlines; `deploy.sh` refuses them. Generate secrets on the laptop with `openssl rand -hex 32`.
+**Systems Manager → Parameter Store → Create parameter**, tier Standard. `deploy.sh` turns every parameter under `/statpulse/prod/` into a line of `.env`. Values may contain only letters, digits and `. _ : / @ , + = -` (`deploy.sh` loads `.env` as shell and refuses anything else), so write `CORS_ORIGIN` lists without spaces. Generate secrets on the laptop with `openssl rand -hex 32`.
 
 | Name                                       | Type         | Value                                                                                   |
 | ------------------------------------------ | ------------ | --------------------------------------------------------------------------------------- |

@@ -27,6 +27,12 @@ grep -q 'invalid value in parameter /statpulse/prod/KEY' <<<"$err" || fail "name
 grep -q 'line2-secret' <<<"$err" && fail "must not print the multi-line value"
 passed=$((passed + 1))
 
+if err=$(render '/statpulse/prod/CORS_ORIGIN\thttps://a.app, https://b.app\n' 2>&1 >/dev/null); then
+  fail "whitespace in a value must be refused: deploy.sh sources .env as shell"
+fi
+grep -q 'invalid value in parameter /statpulse/prod/CORS_ORIGIN' <<<"$err" || fail "names the parameter with whitespace, got: $err"
+passed=$((passed + 1))
+
 if err=$(render '' 2>&1 >/dev/null); then fail "an empty result must be refused"; fi
 grep -q 'no parameters under /statpulse/prod' <<<"$err" || fail "explains the empty path, got: $err"
 passed=$((passed + 1))

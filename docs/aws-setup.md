@@ -190,20 +190,22 @@ dc run --rm backup --once        # prints: backup: uploaded s3://.../statpulse-<
 Restore it into a scratch database to prove the dump is usable. TimescaleDB needs its pre/post-restore calls around `pg_restore`:
 
 ```bash
+# the key from the "uploaded" line above: the instance role may read and write
+# under daily/ but not list the bucket, so `aws s3 ls` fails here by design
 KEY=s3://<BACKUP_BUCKET>/daily/statpulse-<time>.dump
 aws s3 cp "$KEY" /tmp/check.dump
 dc exec -T postgres createdb -U statpulse restore_check
 dc exec -T postgres psql -U statpulse -d restore_check -c 'CREATE EXTENSION timescaledb; SELECT timescaledb_pre_restore();'
 dc exec -T postgres pg_restore -U statpulse -d restore_check --no-owner < /tmp/check.dump
 dc exec -T postgres psql -U statpulse -d restore_check -c 'SELECT timescaledb_post_restore(); SELECT count(*) FROM "User";'
-dc exec -T postgres dropdb -U statpulse restore_check && rm /tmp/check.dump
+dc exec -T postgres dropdb -U statpulse --force restore_check && rm /tmp/check.dump
 ```
 
 A real restore uses the same commands against a fresh `statpulse` database, with api and worker stopped (`dc stop api worker`).
 
 ## 16. Logs
 
-**CloudWatch → Log groups → /statpulse/prod** has one stream per container (`statpulse-api-1`, ...). On the instance, `docker logs` does not work with the `awslogs` driver; use CloudWatch.
+**CloudWatch → Log groups → /statpulse/prod** has one stream per container (`statpulse-api-1`, ...). On the instance, `docker logs` still works for recent output (Docker keeps a local copy next to the `awslogs` driver); CloudWatch keeps 14 days and survives container restarts.
 
 ## Teardown checklist
 

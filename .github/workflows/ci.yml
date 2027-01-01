@@ -79,5 +79,8 @@ jobs:
       - name: Env rendering test
         run: bash infra/render-env.test.sh
 
+      - name: Config checks
+        run: bash infra/config.test.sh
+
       - name: Production stack smoke test
         run: bash infra/smoke-test.sh

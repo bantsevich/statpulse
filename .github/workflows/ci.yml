@@ -76,5 +76,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Env rendering test
+        run: bash infra/render-env.test.sh
+
       - name: Production stack smoke test
         run: bash infra/smoke-test.sh

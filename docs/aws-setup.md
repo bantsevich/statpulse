@@ -1,0 +1,205 @@
+# AWS setup (manual, in the console)
+
+The backend runs on one EC2 instance as a Docker Compose stack: Caddy, API, worker, Postgres (TimescaleDB), Redis and a backup job. Around it sit a few AWS services, each set up by hand so you can see how they fit together:
+
+```text
+laptop ──docker buildx --push──► ECR (images)
+                                   │ pull
+GitHub repo ──git clone──► EC2 t4g.small ──► CloudWatch Logs (/statpulse/prod)
+                             │  ▲
+          instance IAM role  │  └── SSM Parameter Store (/statpulse/prod/*) → .env
+                             └────► S3 (daily pg_dump)
+Shell: SSM Session Manager (no SSH, no port 22)
+```
+
+Work through the sections in order. Placeholders: `<REGION>` (e.g. `eu-central-1`), `<ACCOUNT_ID>` (12 digits, top-right menu of the console), `<BACKUP_BUCKET>` (a globally unique bucket name, e.g. `statpulse-backups-<random>`).
+
+## 1. Region
+
+Choose one region close to you (top-right region picker) and create everything there. The only exception is IAM, which is global. Use the same region for every step.
+
+## 2. AWS CLI on your laptop
+
+You need the CLI to push images. Prefer IAM Identity Center, which gives short-lived credentials, over an access key:
+
+1. **IAM Identity Center → Enable**.
+2. Create a user for yourself.
+3. Assign it to your account with the `AdministratorAccess` permission set.
+4. On the laptop, run `aws configure sso` and pick that account and role. Check with `aws sts get-caller-identity`.
+
+## 3. ECR repositories
+
+**ECR → Private registry → Repositories → Create repository**, four times: `statpulse-api`, `statpulse-worker`, `statpulse-migrate`, `statpulse-backup`. Keep the defaults (mutable tags, AES-256 encryption).
+
+For each repository, add **Lifecycle policy → Create rule**: "Image count more than 10", any tag status, action Expire. Old images would otherwise pile up forever.
+
+## 4. S3 bucket for backups
+
+**S3 → Create bucket** named `<BACKUP_BUCKET>`:
+
+- Block all public access: on (the default). Versioning: off. Encryption: SSE-S3 (the default).
+- **Management → Create lifecycle rule** `expire-daily-backups`: prefix `daily/`, action "Expire current versions of objects" after 30 days.
+
+## 5. CloudWatch log group
+
+**CloudWatch → Log groups → Create log group** `/statpulse/prod`, retention 14 days. Docker's `awslogs` driver writes into it. The instance may create streams but not groups, so the group must exist first.
+
+## 6. IAM role for the instance
+
+1. **IAM → Policies → Create policy → JSON**. Paste `infra/iam/instance-policy.json` with `<REGION>`, `<ACCOUNT_ID>` and `<BACKUP_BUCKET>` replaced. Name it `statpulse-instance`.
+2. **IAM → Roles → Create role → AWS service → EC2**. Attach `statpulse-instance` and the AWS managed `AmazonSSMManagedInstanceCore` (needed for Session Manager). Name the role `statpulse-instance`.
+3. Check the **Trust relationships** tab: it should match `infra/iam/instance-trust.json`.
+
+Why a role: the instance gets short-lived credentials from the metadata service, so no access keys ever live on the box. The policy allows only pulling the four images, writing under `daily/` in the bucket, reading `/statpulse/prod/*`, and writing to one log group. SecureString parameters use the AWS managed key `aws/ssm`, which SSM is allowed to use on the role's behalf, so the role needs no `kms:` permissions.
+
+## 7. Parameters (secrets and settings)
+
+**Systems Manager → Parameter Store → Create parameter**, tier Standard. `deploy.sh` turns every parameter under `/statpulse/prod/` into a line of `.env`. Values must not contain quotes, `$`, backticks or newlines; `deploy.sh` refuses them. Generate secrets on the laptop with `openssl rand -hex 32`.
+
+| Name                                       | Type         | Value                                                                                   |
+| ------------------------------------------ | ------------ | --------------------------------------------------------------------------------------- |
+| `/statpulse/prod/POSTGRES_PASSWORD`        | SecureString | `openssl rand -hex 32`                                                                  |
+| `/statpulse/prod/JWT_SECRET`               | SecureString | `openssl rand -hex 32`                                                                  |
+| `/statpulse/prod/PROXY_SECRET`             | SecureString | `openssl rand -hex 32` (the Netlify proxy gets the same value in step 4 of the roadmap) |
+| `/statpulse/prod/ADMIN_TELEGRAM_BOT_TOKEN` | SecureString | optional: bot token; skip it to only log access requests                                |
+| `/statpulse/prod/ADMIN_TELEGRAM_CHAT_ID`   | SecureString | optional: chat id                                                                       |
+| `/statpulse/prod/AWS_REGION`               | String       | `<REGION>`                                                                              |
+| `/statpulse/prod/API_DOMAIN`               | String       | see section 10                                                                          |
+| `/statpulse/prod/CORS_ORIGIN`              | String       | the Netlify site URL, e.g. `https://stat-pulse.netlify.app`                             |
+| `/statpulse/prod/BACKUP_S3_URI`            | String       | `s3://<BACKUP_BUCKET>/daily`                                                            |
+| `/statpulse/prod/API_IMAGE`                | String       | `<ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com/statpulse-api:latest`                      |
+| `/statpulse/prod/WORKER_IMAGE`             | String       | same registry, `statpulse-worker:latest`                                                |
+| `/statpulse/prod/MIGRATE_IMAGE`            | String       | same registry, `statpulse-migrate:latest`                                               |
+| `/statpulse/prod/BACKUP_IMAGE`             | String       | same registry, `statpulse-backup:latest`                                                |
+
+Step 3 (CI/CD) replaces `:latest` with the commit hash.
+
+## 8. Security group
+
+**EC2 → Security groups → Create** `statpulse-web`:
+
+- Inbound: HTTP 80 and HTTPS 443 from `0.0.0.0/0` (and `::/0` if you enable IPv6).
+- Outbound: all.
+- No port 22: Session Manager reaches the instance through an outbound connection to SSM.
+
+## 9. EC2 instance
+
+**EC2 → Launch instance**:
+
+- Name `statpulse`, AMI **Amazon Linux 2023 (64-bit Arm)**, type `t4g.small`.
+- Key pair: **Proceed without a key pair** (Session Manager replaces SSH).
+- Network: default VPC, public subnet, auto-assign public IP on, security group `statpulse-web`.
+- Storage: 20 GiB gp3.
+- **Advanced details → IAM instance profile**: `statpulse-instance`.
+
+Then **Elastic IPs → Allocate → Associate** it with the instance, so the address survives stop/start. An Elastic IP that is not attached to a running instance is billed, so release it in teardown.
+
+## 10. DNS
+
+- **Own domain:** create an `A` record `api.<domain>` pointing at the Elastic IP (Route 53 or your registrar). `API_DOMAIN` = `api.<domain>`.
+- **No domain:** use sslip.io, which resolves any name containing an IP back to that IP. For Elastic IP `3.120.45.67`, `API_DOMAIN` = `3-120-45-67.sslip.io`. Let's Encrypt issues certificates for it.
+
+Caddy requests the certificate on first start. Ports 80 and 443 must be open and DNS must already point at the instance.
+
+## 11. Bootstrap the instance
+
+**EC2 → the instance → Connect → Session Manager → Connect**, then:
+
+```bash
+sudo -i
+dnf install -y docker git jq
+systemctl enable --now docker
+
+# Docker Compose v2 plugin (not packaged for Amazon Linux 2023)
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -fsSL https://github.com/docker/compose/releases/latest/download/docker-compose-linux-aarch64 \
+  -o /usr/local/lib/docker/cli-plugins/docker-compose
+chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+docker compose version
+
+# 2 GB swap: 2 GB RAM is tight for Postgres + two Node processes
+fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+# Region for the AWS CLI and deploy.sh
+echo 'AWS_REGION=<REGION>' >> /etc/environment
+export AWS_REGION=<REGION>
+
+git clone https://github.com/bantsevich/statpulse.git /opt/statpulse
+aws ssm get-parameters-by-path --path /statpulse/prod --query 'Parameters[].Name'   # role works?
+```
+
+## 12. Push images from the laptop
+
+From the repo root (on Apple Silicon, arm64 builds run natively):
+
+```bash
+REG=<ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com
+aws ecr get-login-password --region <REGION> | docker login --username AWS --password-stdin "$REG"
+for t in api worker migrate backup; do
+  docker buildx build --platform linux/arm64 --target "${t}" -t "$REG/statpulse-${t}:latest" --push .
+done
+```
+
+## 13. Deploy
+
+On the instance, as root:
+
+```bash
+cd /opt/statpulse && git pull && bash infra/deploy.sh
+```
+
+Expected last line: `deploy: https://<API_DOMAIN>/ready is 200`. Migrations run first; if they fail, api and worker do not start and `deploy.sh` exits non-zero. Data lives in named Docker volumes and survives every deploy.
+
+## 14. Admin and demo
+
+```bash
+cd /opt/statpulse
+dc() { docker compose -p statpulse -f docker-compose.prod.yml -f docker-compose.aws.yml "$@"; }
+dc run --rm api node dist/scripts/seed-demo.js
+# register yourself through the API first (POST /auth/register), then:
+dc run --rm api node dist/scripts/make-admin.js <your-email>
+```
+
+From the laptop: `curl -s -X POST https://<API_DOMAIN>/auth/demo` returns a token.
+
+## 15. Backups and a restore drill
+
+Run one backup now instead of waiting a day:
+
+```bash
+dc run --rm backup --once        # prints: backup: uploaded s3://.../statpulse-<time>.dump (N bytes)
+```
+
+Restore it into a scratch database to prove the dump is usable. TimescaleDB needs its pre/post-restore calls around `pg_restore`:
+
+```bash
+KEY=s3://<BACKUP_BUCKET>/daily/statpulse-<time>.dump
+aws s3 cp "$KEY" /tmp/check.dump
+dc exec -T postgres createdb -U statpulse restore_check
+dc exec -T postgres psql -U statpulse -d restore_check -c 'CREATE EXTENSION timescaledb; SELECT timescaledb_pre_restore();'
+dc exec -T postgres pg_restore -U statpulse -d restore_check --no-owner < /tmp/check.dump
+dc exec -T postgres psql -U statpulse -d restore_check -c 'SELECT timescaledb_post_restore(); SELECT count(*) FROM "User";'
+dc exec -T postgres dropdb -U statpulse restore_check && rm /tmp/check.dump
+```
+
+A real restore uses the same commands against a fresh `statpulse` database, with api and worker stopped (`dc stop api worker`).
+
+## 16. Logs
+
+**CloudWatch → Log groups → /statpulse/prod** has one stream per container (`statpulse-api-1`, ...). On the instance, `docker logs` does not work with the `awslogs` driver; use CloudWatch.
+
+## Teardown checklist
+
+Delete in this order, so nothing keeps running or billing:
+
+- [ ] EC2 instance `statpulse`: terminate (its 20 GiB root volume is deleted with it).
+- [ ] Elastic IP: release.
+- [ ] Security group `statpulse-web`.
+- [ ] IAM role `statpulse-instance` and policy `statpulse-instance`.
+- [ ] ECR repositories `statpulse-api`, `statpulse-worker`, `statpulse-migrate`, `statpulse-backup` (deleting removes their images).
+- [ ] S3 bucket `<BACKUP_BUCKET>`: empty, then delete.
+- [ ] Parameter Store: every parameter under `/statpulse/prod/`.
+- [ ] CloudWatch log group `/statpulse/prod`.
+- [ ] DNS record `api.<domain>`, if you created one.
+- [ ] IAM Identity Center user, if it was created only for this.

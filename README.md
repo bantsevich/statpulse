@@ -301,6 +301,16 @@ Run them (migrations are applied automatically):
 npm run test:integration
 ```
 
+## Deployment
+
+Production runs on one AWS EC2 instance as a Docker Compose stack (`docker-compose.prod.yml`): Caddy with automatic HTTPS, API, worker, TimescaleDB, Redis and a daily `pg_dump` to S3. Secrets come from SSM Parameter Store; logs go to CloudWatch. The console walkthrough, IAM policies (`infra/iam/`) and a teardown checklist are in [docs/aws-setup.md](docs/aws-setup.md).
+
+Check the production stack locally (builds the images, starts everything behind Caddy on `https://localhost`, then removes it):
+
+```bash
+bash infra/smoke-test.sh
+```
+
 ## Development Commands
 
 ```bash

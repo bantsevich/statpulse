@@ -12,11 +12,13 @@ GitHub repo ──git clone──► EC2 t4g.small ──► CloudWatch Logs (/s
 Shell: SSM Session Manager (no SSH, no port 22)
 ```
 
-Work through the sections in order. Placeholders: `<REGION>` (e.g. `eu-central-1`), `<ACCOUNT_ID>` (12 digits, top-right menu of the console), `<BACKUP_BUCKET>` (a globally unique bucket name, e.g. `statpulse-backups-<random>`).
+Work through the sections in order. Placeholders: `<REGION>` (e.g. `eu-north-1`), `<ACCOUNT_ID>` (12 digits, top-right menu of the console), `<BACKUP_BUCKET>` (a globally unique bucket name, e.g. `statpulse-backups-<random>`).
 
 ## 1. Region
 
 Choose one region close to you (top-right region picker) and create everything there. The only exception is IAM, which is global. Use the same region for every step.
+
+A new account starts on the **Free plan**. It pins the account to one region (`eu-north-1` at the time of writing; other regions show "Region unavailable"), hides IAM Identity Center and the root user's Security credentials page (so root MFA cannot be set), and closes the account 6 months after sign-up unless you upgrade. Everything this guide needs (EC2 `t4g.small`, Elastic IP, ECR, S3, Parameter Store, Session Manager, IAM roles and policies, CloudWatch Logs) works on it. **Activate advanced features** lifts the limits, but it requires upgrading to the Paid plan first and cannot be undone.
 
 ## 2. AWS CLI on your laptop
 

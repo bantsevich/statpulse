@@ -1,7 +1,7 @@
 import { normalizeHttpUrl, UnsafeUrlError } from '@statpulse/url-safety';
 import { AppError } from '../../shared/errors/app-error';
 
-const MIN_INTERVAL_SECONDS = 30;
+const MIN_INTERVAL_SECONDS = 60;
 const DEFAULT_INTERVAL_SECONDS = 60;
 const MIN_TIMEOUT_MS = 1000;
 const MAX_TIMEOUT_MS = 30000;

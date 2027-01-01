@@ -1,4 +1,5 @@
 import { Prisma, prisma } from '@statpulse/database';
+import { UptimeBucket } from './uptime';
 
 export type CreateMonitorData = {
   userId: string;
@@ -31,6 +32,10 @@ export function listUserMonitorsWithLatestResult(userId: string) {
       },
     },
   });
+}
+
+export function countUserMonitors(userId: string) {
+  return prisma.monitor.count({ where: { userId } });
 }
 
 export function createMonitor(data: CreateMonitorData) {
@@ -124,6 +129,27 @@ export function listMonitorMetricsBuckets(input: {
     GROUP BY "bucketStart"
     ORDER BY "bucketStart" ASC
   `;
+}
+
+export function listFiveMinuteBuckets(monitorIds: string[], from: Date) {
+  if (monitorIds.length === 0) {
+    return Promise.resolve([]);
+  }
+
+  return prisma.$queryRaw<Array<UptimeBucket & { monitorId: string }>>`
+    SELECT "monitorId", "bucketStart", "checkCount", "availability"
+    FROM "MonitorResultFiveMinuteMetrics"
+    WHERE "monitorId" IN (${Prisma.join(monitorIds)}) AND "bucketStart" >= ${from}
+    ORDER BY "bucketStart" ASC
+  `;
+}
+
+export function findLatestMonitorResult(monitorId: string) {
+  return prisma.monitorResult.findFirst({
+    where: { monitorId },
+    orderBy: { createdAt: 'desc' },
+    select: { createdAt: true, statusCode: true, responseTimeMs: true, isUp: true, errorMessage: true },
+  });
 }
 
 export function buildContinuousMetricsRefreshQuery(from: Date, to: Date) {

@@ -66,10 +66,7 @@ export function AppHeader({ activePage, alertCount = 0, incidentCount = 0, userE
         {operationItems.map((item) => (
           <button
             key={item.label}
-            className={cx(
-              styles.navigationItem,
-              activePage === item.target && styles.navigationItemActive,
-            )}
+            className={cx(styles.navigationItem, activePage === item.target && styles.navigationItemActive)}
             type="button"
             onClick={() => onNavigate(item.target)}
           >

@@ -4,3 +4,5 @@ dist
 package-lock.json
 *.log
 **/generated/**
+.superpowers
+apps/frontend/next-env.d.ts

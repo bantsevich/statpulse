@@ -5,6 +5,7 @@ import {
   getMonitorIncidents,
   getMonitorMetrics,
   getMonitorResults,
+  getMonitorSummary,
   listMonitors,
   removeHttpMonitor,
   updateHttpMonitor,
@@ -29,6 +30,11 @@ export async function createMonitorController(req: Request, res: Response) {
   });
 
   res.status(201).json({ data: monitor });
+}
+
+export async function getMonitorSummaryController(req: Request, res: Response) {
+  const auth = getAuthContext(req);
+  res.json({ data: await getMonitorSummary({ userId: auth.userId, monitorId: req.params.id }) });
 }
 
 export async function listMonitorResultsController(req: Request, res: Response) {

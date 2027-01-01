@@ -26,15 +26,21 @@ export function ResponseChart({ monitorId, checks }: ResponseChartProps) {
           const tooltip = `Check #${index + 1} / ${isTimeout ? 'timeout' : `${value}ms`} / ${state}`;
 
           return (
-          <div key={`${monitorId}-${index}`} className={styles.barColumn} tabIndex={0} aria-label={tooltip} data-tooltip={tooltip}>
-            <div className={styles.barTrack}>
-              <div
-                className={cx(styles.bar, value === 0 && styles.timeout, value > 400 && styles.slow)}
-                style={{ height: `${value === 0 ? 10 : Math.max(14, (value / maxLatency) * 100)}%` }}
-              />
+            <div
+              key={`${monitorId}-${index}`}
+              className={styles.barColumn}
+              tabIndex={0}
+              aria-label={tooltip}
+              data-tooltip={tooltip}
+            >
+              <div className={styles.barTrack}>
+                <div
+                  className={cx(styles.bar, value === 0 && styles.timeout, value > 400 && styles.slow)}
+                  style={{ height: `${value === 0 ? 10 : Math.max(14, (value / maxLatency) * 100)}%` }}
+                />
+              </div>
+              <span className={styles.axisLabel}>{index + 1}</span>
             </div>
-            <span className={styles.axisLabel}>{index + 1}</span>
-          </div>
           );
         })}
       </div>

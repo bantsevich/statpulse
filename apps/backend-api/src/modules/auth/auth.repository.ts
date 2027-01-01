@@ -1,5 +1,14 @@
 import { prisma } from '@statpulse/database';
 
+const publicUserSelect = {
+  id: true,
+  email: true,
+  role: true,
+  status: true,
+  isDemo: true,
+  createdAt: true,
+} as const;
+
 export function findUserByEmail(email: string) {
   return prisma.user.findUnique({
     where: { email },
@@ -9,21 +18,17 @@ export function findUserByEmail(email: string) {
 export function findUserById(id: string) {
   return prisma.user.findUnique({
     where: { id },
-    select: {
-      id: true,
-      email: true,
-      createdAt: true,
-    },
+    select: publicUserSelect,
   });
 }
 
-export function createUser(data: { email: string; passwordHash: string }) {
+export function countPendingUsers() {
+  return prisma.user.count({ where: { status: 'PENDING' } });
+}
+
+export function createPendingUser(data: { email: string; passwordHash: string; reason?: string }) {
   return prisma.user.create({
-    data,
-    select: {
-      id: true,
-      email: true,
-      createdAt: true,
-    },
+    data: { ...data, status: 'PENDING' },
+    select: publicUserSelect,
   });
 }

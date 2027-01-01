@@ -1,7 +1,12 @@
 import { assertSafeHttpUrl, UnsafeUrlError } from '@statpulse/url-safety';
 import { AppError } from '../../shared/errors/app-error';
+import { logger } from '../../shared/logger';
+import { env } from '../../config/env';
 import {
+  countUserMonitors,
   createMonitor,
+  findLatestMonitorResult,
+  listFiveMinuteBuckets,
   deleteMonitor,
   findUserMonitorById,
   listActiveMonitorSchedulerData,
@@ -22,16 +27,43 @@ import {
   normalizeTimeoutMs,
   normalizeUrl,
 } from './monitor.validation';
+import { buildStatusBar, computeUptime } from './uptime';
 import { enqueueImmediateMonitorCheck, removeMonitorScheduler, scheduleMonitor } from './monitor-scheduler.service';
 
-export async function listMonitors(userId: string) {
-  const monitors = await listUserMonitorsWithLatestResult(userId);
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-  return monitors.map((monitor) => ({
-    ...monitor,
-    latestResult: monitor.results[0] ?? null,
-    results: undefined,
-  }));
+export async function listMonitors(userId: string) {
+  const now = new Date();
+  const monitors = await listUserMonitorsWithLatestResult(userId);
+  const buckets = await listFiveMinuteBuckets(
+    monitors.map((monitor) => monitor.id),
+    new Date(now.getTime() - DAY_MS),
+  );
+
+  return monitors.map((monitor) => {
+    const monitorBuckets = buckets.filter((bucket) => bucket.monitorId === monitor.id);
+
+    return {
+      ...monitor,
+      latestResult: monitor.results[0] ?? null,
+      results: undefined,
+      uptime24h: computeUptime(monitorBuckets),
+      statusBar24h: buildStatusBar(monitorBuckets, now),
+    };
+  });
+}
+
+export async function getMonitorSummary(input: { userId: string; monitorId: string }) {
+  await assertUserMonitor(input.userId, input.monitorId);
+
+  const now = Date.now();
+  const buckets = await listFiveMinuteBuckets([input.monitorId], new Date(now - 30 * DAY_MS));
+  const since = (days: number) => buckets.filter((bucket) => bucket.bucketStart.getTime() >= now - days * DAY_MS);
+
+  return {
+    uptime: { h24: computeUptime(since(1)), d7: computeUptime(since(7)), d30: computeUptime(buckets) },
+    lastResult: await findLatestMonitorResult(input.monitorId),
+  };
 }
 
 export async function createHttpMonitor(input: {
@@ -43,6 +75,10 @@ export async function createHttpMonitor(input: {
   intervalSeconds: unknown;
   timeoutMs: unknown;
 }) {
+  if ((await countUserMonitors(input.userId)) >= env.maxMonitorsPerUser) {
+    throw new AppError(`Monitor limit reached (${env.maxMonitorsPerUser})`, 403);
+  }
+
   const url = await normalizeAndAssertSafeUrl(input.url);
   const monitor = await createMonitor({
     userId: input.userId,
@@ -186,5 +222,5 @@ export async function syncActiveMonitorSchedulers() {
 
   await Promise.all(activeMonitors.map(scheduleMonitor));
 
-  console.log(`⏰ [Scheduler] Synced ${activeMonitors.length} active monitor(s)`);
+  logger.info({ count: activeMonitors.length }, 'Synced active monitor schedulers');
 }

@@ -1,4 +1,5 @@
-const API_BASE_URL = process.env.STATPULSE_API_URL ?? process.env.NEXT_PUBLIC_STATPULSE_API_URL ?? 'http://localhost:3001';
+const API_BASE_URL =
+  process.env.STATPULSE_API_URL ?? process.env.NEXT_PUBLIC_STATPULSE_API_URL ?? 'http://localhost:3001';
 
 type RouteContext = {
   params: Promise<{

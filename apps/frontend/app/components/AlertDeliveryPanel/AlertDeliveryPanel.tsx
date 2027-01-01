@@ -154,12 +154,20 @@ function AlertSettingsForm({ settings, onSubmit }: AlertSettingsFormProps) {
 
         <section className={styles.channelSettings}>
           <label className={styles.toggle}>
-            <input checked={telegramEnabled} type="checkbox" onChange={(event) => setTelegramEnabled(event.target.checked)} />
+            <input
+              checked={telegramEnabled}
+              type="checkbox"
+              onChange={(event) => setTelegramEnabled(event.target.checked)}
+            />
             Telegram enabled
           </label>
           <label className={styles.field}>
             Target
-            <input className={styles.control} value={telegramTarget} onChange={(event) => setTelegramTarget(event.target.value)} />
+            <input
+              className={styles.control}
+              value={telegramTarget}
+              onChange={(event) => setTelegramTarget(event.target.value)}
+            />
           </label>
           <label className={styles.field}>
             Cooldown seconds
@@ -182,7 +190,12 @@ function AlertSettingsForm({ settings, onSubmit }: AlertSettingsFormProps) {
           </label>
           <label className={styles.field}>
             Target
-            <input className={styles.control} type="email" value={emailTarget} onChange={(event) => setEmailTarget(event.target.value)} />
+            <input
+              className={styles.control}
+              type="email"
+              value={emailTarget}
+              onChange={(event) => setEmailTarget(event.target.value)}
+            />
           </label>
           <label className={styles.field}>
             Cooldown seconds

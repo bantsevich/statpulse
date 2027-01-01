@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AppError } from '../../shared/errors/app-error';
-import { normalizeMetricsQuery } from './monitor.validation';
+import { normalizeIntervalSeconds, normalizeMetricsQuery } from './monitor.validation';
 
 describe('normalizeMetricsQuery', () => {
   it('uses a 24-hour default window and 5-minute buckets', () => {
@@ -70,5 +70,15 @@ describe('normalizeMetricsQuery', () => {
         bucketSeconds,
       }),
     ).toThrow('bucketSeconds must be between 60 and 86400');
+  });
+});
+
+describe('normalizeIntervalSeconds', () => {
+  it('rejects intervals shorter than 60 seconds', () => {
+    expect(() => normalizeIntervalSeconds(59)).toThrow('intervalSeconds must be at least 60');
+  });
+
+  it('accepts 60 seconds', () => {
+    expect(normalizeIntervalSeconds(60)).toBe(60);
   });
 });

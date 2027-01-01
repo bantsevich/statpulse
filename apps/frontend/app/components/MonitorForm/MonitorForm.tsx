@@ -74,7 +74,13 @@ export function MonitorForm({
       </label>
       <label className={styles.field}>
         URL
-        <input className={styles.control} required type="url" value={url} onChange={(event) => setUrl(event.target.value)} />
+        <input
+          className={styles.control}
+          required
+          type="url"
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+        />
       </label>
       <div className={styles.fieldGrid}>
         <label className={styles.field}>

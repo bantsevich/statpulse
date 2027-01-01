@@ -9,17 +9,48 @@ on:
 jobs:
   integrity-check:
     runs-on: ubuntu-latest
+
+    # Same values as .env.test, so unit tests, integration tests and build share one environment.
+    env:
+      DATABASE_URL: postgresql://statpulse:statpulse_local_password@localhost:5432/statpulse_test
+      REDIS_URL: redis://localhost:6379/1
+      JWT_SECRET: test-secret-not-for-production
+      LOG_LEVEL: silent
+
+    services:
+      postgres:
+        image: timescale/timescaledb:2.17.2-pg15
+        env:
+          POSTGRES_USER: statpulse
+          POSTGRES_PASSWORD: statpulse_local_password
+          POSTGRES_DB: statpulse_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U statpulse"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - name: Install Dependencies
         run: npm ci
+
+      # Apps import workspace packages from dist/, so build them before typecheck and tests.
+      - name: Build workspace packages
+        run: npm run build --workspace=@statpulse/database --workspace=@statpulse/url-safety --workspace=@statpulse/notifications
 
       - name: Check formatting
         run: npm run format:check
@@ -32,6 +63,9 @@ jobs:
 
       - name: Test
         run: npm test
+
+      - name: Integration tests
+        run: npm run test:integration
 
       - name: Build
         run: npm run build

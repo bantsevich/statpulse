@@ -617,10 +617,6 @@ export type MonitorUncheckedUpdateManyWithoutUserNestedInput = {
   deleteMany?: Prisma.MonitorScalarWhereInput | Prisma.MonitorScalarWhereInput[]
 }
 
-export type NullableStringFieldUpdateOperationsInput = {
-  set?: string | null
-}
-
 export type EnumMonitorTypeFieldUpdateOperationsInput = {
   set?: $Enums.MonitorType
 }
@@ -639,10 +635,6 @@ export type IntFieldUpdateOperationsInput = {
 
 export type EnumMonitorStatusFieldUpdateOperationsInput = {
   set?: $Enums.MonitorStatus
-}
-
-export type BoolFieldUpdateOperationsInput = {
-  set?: boolean
 }
 
 export type NullableDateTimeFieldUpdateOperationsInput = {

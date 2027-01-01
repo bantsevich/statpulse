@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Builds the production stack, starts it with throwaway values and checks it serves traffic.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+compose() { docker compose -p statpulse-smoke --env-file infra/smoke.env -f docker-compose.prod.yml "$@"; }
+fail() { echo "SMOKE FAIL: $*" >&2; compose logs --tail 30 >&2 || true; exit 1; }
+trap 'compose down -v --remove-orphans >/dev/null 2>&1 || true' EXIT
+
+wait_ready() {
+  for _ in $(seq 1 60); do
+    [ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/ready)" = 200 ] && return 0
+    sleep 2
+  done
+  fail "/ready did not return 200 within 120s"
+}
+
+published=$(compose config --format json | jq -r '.services | to_entries[] | select(.value.ports) | .key')
+[ "$published" = caddy ] || fail "only caddy may publish ports, got: $published"
+
+compose up -d --build --wait --scale backup=0 || fail "stack did not become healthy"
+wait_ready
+
+compose run --rm api node dist/scripts/seed-demo.js >/dev/null || fail "demo seed failed"
+curl -sk -X POST https://localhost/auth/demo | jq -e '.data.token' >/dev/null || fail "demo login returned no token"
+curl -sk -X POST https://localhost/auth/demo -H 'X-Forwarded-For: 1.2.3.4' | jq -e '.data.token' >/dev/null ||
+  fail "demo login with X-Forwarded-For returned no token"
+
+compose restart postgres redis >/dev/null
+wait_ready
+
+echo "SMOKE OK"

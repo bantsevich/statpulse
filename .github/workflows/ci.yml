@@ -42,7 +42,7 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: 'npm'
 
       - name: Install Dependencies
@@ -69,3 +69,12 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  smoke:
+    needs: integrity-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Production stack smoke test
+        run: bash infra/smoke-test.sh

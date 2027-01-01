@@ -1,0 +1,12 @@
+{
+	servers {
+		# Keep the client IP the Netlify proxy sends in X-Forwarded-For instead of replacing it.
+		# The API trusts that header only when x-statpulse-proxy-secret matches.
+		trusted_proxies static 0.0.0.0/0 ::/0
+	}
+}
+
+{$API_DOMAIN} {
+	encode gzip
+	reverse_proxy api:3001
+}

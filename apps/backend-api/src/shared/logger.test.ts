@@ -1,9 +1,15 @@
 import { Writable } from 'stream';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLogger } from './logger';
 
 describe('createLogger', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('redacts credentials from logged request headers', () => {
+    // CI sets LOG_LEVEL=silent; this test needs the logger to actually write.
+    vi.stubEnv('LOG_LEVEL', 'info');
     const lines: string[] = [];
     const destination = new Writable({
       write(chunk, _encoding, done) {

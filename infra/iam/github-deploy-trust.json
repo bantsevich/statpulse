@@ -8,7 +8,7 @@
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:bantsevich/statpulse:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub": "repo:bantsevich@907803/statpulse@1273822297:ref:refs/heads/main"
         }
       }
     }

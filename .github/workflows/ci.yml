@@ -37,10 +37,10 @@ jobs:
           - 6379:6379
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: 'npm'
@@ -74,7 +74,7 @@ jobs:
     needs: integrity-check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Env rendering test
         run: bash infra/render-env.test.sh
@@ -106,7 +106,7 @@ jobs:
       INSTANCE_ID: ${{ vars.AWS_INSTANCE_ID }}
       SHA: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:

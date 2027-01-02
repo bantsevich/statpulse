@@ -21,7 +21,7 @@ jq -e '(.Statement | length) == 1 and (.Statement[0] |
   and .Principal == {Federated: "arn:aws:iam::<ACCOUNT_ID>:oidc-provider/token.actions.githubusercontent.com"}
   and .Condition == {StringEquals: {
     "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-    "token.actions.githubusercontent.com:sub": "repo:bantsevich/statpulse:ref:refs/heads/main"}})' "$trust" >/dev/null ||
+    "token.actions.githubusercontent.com:sub": "repo:bantsevich@907803/statpulse@1273822297:ref:refs/heads/main"}})' "$trust" >/dev/null ||
   fail "the deploy role must trust only GitHub OIDC tokens for this repo's main, with exact conditions"
 
 jq -e '[.Statement[] | select([.Action] | flatten | index("ssm:SendCommand")) | [.Resource] | flatten[]]

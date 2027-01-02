@@ -307,7 +307,7 @@ Production runs on one AWS EC2 instance as a Docker Compose stack (`docker-compo
 
 Every push to `main` that passes CI deploys itself: the `deploy` job assumes an AWS role through GitHub OIDC (no AWS keys in GitHub), pushes arm64 images tagged with the commit to ECR, and runs `infra/deploy.sh` for that commit on the instance through SSM Run Command.
 
-Check the production stack locally (builds the images, starts everything behind Caddy on `https://localhost`, then removes it):
+Check the production stack locally (builds the images, starts everything behind Caddy on `https://localhost:8443`, then removes it):
 
 ```bash
 bash infra/smoke-test.sh

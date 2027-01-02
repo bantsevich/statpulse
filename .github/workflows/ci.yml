@@ -79,6 +79,9 @@ jobs:
       - name: Env rendering test
         run: bash infra/render-env.test.sh
 
+      - name: Deploy script test
+        run: bash infra/deploy.test.sh
+
       - name: Config checks
         run: bash infra/config.test.sh
 

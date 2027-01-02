@@ -162,7 +162,7 @@ done
 On the instance, as root:
 
 ```bash
-cd /opt/statpulse && git pull && bash infra/deploy.sh
+cd /opt/statpulse && git fetch --quiet origin && git checkout --quiet --detach origin/main && bash infra/deploy.sh
 ```
 
 Expected last line: `deploy: https://<API_DOMAIN>/ready is 200`. Migrations run first; if they fail, api and worker do not start and `deploy.sh` exits non-zero. Data lives in named Docker volumes and survives every deploy.
@@ -207,6 +207,44 @@ A real restore uses the same commands against a fresh `statpulse` database, with
 
 **CloudWatch → Log groups → /statpulse/prod** has one stream per container (`statpulse-api-1`, ...). On the instance, `docker logs` still works for recent output (Docker keeps a local copy next to the `awslogs` driver); CloudWatch keeps 14 days and survives container restarts.
 
+## 17. Automatic deploys from GitHub
+
+After this section, every push to `main` that passes CI builds the images, pushes them to ECR tagged with the commit SHA (and `latest`), and runs `IMAGE_TAG=<sha> bash infra/deploy.sh` for that commit on the instance. GitHub gets short-lived AWS credentials through OpenID Connect; no AWS keys are stored in GitHub.
+
+1. **IAM → Identity providers → Add provider**: OpenID Connect, provider URL `https://token.actions.githubusercontent.com`, audience `sts.amazonaws.com`.
+   On the Free plan this console page shows "Feature unavailable", but the API accepts the same request; from the laptop (older AWS CLI versions also require `--thumbprint-list`; AWS no longer checks it for GitHub):
+
+   ```bash
+   aws iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com \
+     --client-id-list sts.amazonaws.com --thumbprint-list 6938fd4d98bab03faadb97b34396831e3780aea1
+   ```
+
+2. **IAM → Policies → Create policy → JSON**: paste `infra/iam/github-deploy-policy.json` with `<REGION>`, `<ACCOUNT_ID>` and `<INSTANCE_ID>` (the `i-...` id of the instance) replaced. Name it `statpulse-github-deploy`.
+3. **IAM → Roles → Create role → Web identity** (on the Free plan only **Custom trust policy** is offered: paste `infra/iam/github-deploy-trust.json` with `<ACCOUNT_ID>` filled in there and skip step 4): identity provider `token.actions.githubusercontent.com`, audience `sts.amazonaws.com`, GitHub organization `bantsevich`, repository `statpulse`, branch `main`. Attach `statpulse-github-deploy`, name the role `statpulse-github-deploy`.
+4. On the role, **Trust relationships → Edit trust policy**: replace it with `infra/iam/github-deploy-trust.json` (with `<ACCOUNT_ID>` filled in). The console wizard may write the branch condition as `StringLike`; the file pins `sub` with an exact `StringEquals`, so forks, pull requests and tags cannot assume the role.
+5. **GitHub → repository Settings → Secrets and variables → Actions → Variables → New repository variable**, four times. They are identifiers, not secrets:
+
+   | Variable              | Value                                                    |
+   | --------------------- | -------------------------------------------------------- |
+   | `AWS_REGION`          | `<REGION>`                                               |
+   | `AWS_DEPLOY_ROLE_ARN` | `arn:aws:iam::<ACCOUNT_ID>:role/statpulse-github-deploy` |
+   | `AWS_INSTANCE_ID`     | `<INSTANCE_ID>`                                          |
+   | `AWS_ECR_REGISTRY`    | `<ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com`            |
+
+A deploy's output shows in the `deploy` job of the Actions run, and in **Systems Manager → Run Command → Command history** (the comment is `deploy <sha>`). The job fails when the instance does not reach `/ready` = 200.
+
+**Rollback:** **Systems Manager → Run Command → Run command → AWS-RunShellScript**, target the instance, commands:
+
+```bash
+export AWS_REGION=<REGION>
+cd /opt/statpulse && git fetch --quiet origin && git checkout --quiet --detach <older-sha>
+IMAGE_TAG=<older-sha> bash infra/deploy.sh
+```
+
+ECR keeps the last 10 images per repository, so the older SHA must be among them. Migrations only move forward: rolling back past a migration leaves the newer schema in place.
+
+Once automatic deploys work, the laptop no longer needs to push images: deactivate the `statpulse-cli` access key (**IAM → Users → statpulse-cli → Security credentials**) or narrow its rights.
+
 ## Teardown checklist
 
 Delete in this order, so nothing keeps running or billing:
@@ -220,4 +258,6 @@ Delete in this order, so nothing keeps running or billing:
 - [ ] Parameter Store: every parameter under `/statpulse/prod/`.
 - [ ] CloudWatch log group `/statpulse/prod`.
 - [ ] DNS record `api.<domain>`, if you created one.
-- [ ] IAM Identity Center user, if it was created only for this.
+- [ ] IAM Identity Center user, if it was created only for this, or the IAM user `statpulse-cli` and its access key.
+- [ ] IAM role and policy `statpulse-github-deploy`, and the identity provider `token.actions.githubusercontent.com`.
+- [ ] GitHub repository variables `AWS_REGION`, `AWS_DEPLOY_ROLE_ARN`, `AWS_INSTANCE_ID`, `AWS_ECR_REGISTRY`.

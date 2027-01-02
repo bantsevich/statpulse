@@ -17,6 +17,14 @@ set -a
 source .env
 set +a
 
+# CI passes the commit SHA so images match the checked-out compose file; unset keeps the tags from SSM.
+if [ -n "${IMAGE_TAG:-}" ]; then
+  [[ "$IMAGE_TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "deploy: invalid IMAGE_TAG" >&2; exit 1; }
+  for var in API_IMAGE WORKER_IMAGE MIGRATE_IMAGE BACKUP_IMAGE; do
+    export "$var=${!var%:*}:$IMAGE_TAG"
+  done
+fi
+
 registry="${API_IMAGE%%/*}"
 aws ecr get-login-password | docker login --username AWS --password-stdin "$registry" >/dev/null
 

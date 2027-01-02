@@ -12,4 +12,25 @@ AWS_REGION=eu-central-1 docker compose --env-file infra/smoke.env -f docker-comp
   config --format json | jq -e '.services.backup.environment.AWS_REGION == "eu-central-1"' >/dev/null ||
   fail "the backup container must get AWS_REGION"
 
-echo "config: 2 passed"
+trust=infra/iam/github-deploy-trust.json
+policy=infra/iam/github-deploy-policy.json
+[ -f "$trust" ] && [ -f "$policy" ] || fail "github deploy role files are missing"
+
+jq -e '(.Statement | length) == 1 and (.Statement[0] |
+  .Effect == "Allow" and .Action == "sts:AssumeRoleWithWebIdentity"
+  and .Principal == {Federated: "arn:aws:iam::<ACCOUNT_ID>:oidc-provider/token.actions.githubusercontent.com"}
+  and .Condition == {StringEquals: {
+    "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+    "token.actions.githubusercontent.com:sub": "repo:bantsevich/statpulse:ref:refs/heads/main"}})' "$trust" >/dev/null ||
+  fail "the deploy role must trust only GitHub OIDC tokens for this repo's main, with exact conditions"
+
+jq -e '[.Statement[] | select([.Action] | flatten | index("ssm:SendCommand")) | [.Resource] | flatten[]]
+  | length > 0 and all(. == "arn:aws:ssm:<REGION>::document/AWS-RunShellScript"
+    or . == "arn:aws:ec2:<REGION>:<ACCOUNT_ID>:instance/<INSTANCE_ID>")' "$policy" >/dev/null ||
+  fail "SendCommand must be limited to AWS-RunShellScript on the one instance"
+
+jq -e '[.Statement[] | select([.Resource] | flatten | index("*")) | [.Action] | flatten[]]
+  | all(. == "ecr:GetAuthorizationToken" or . == "ssm:GetCommandInvocation")' "$policy" >/dev/null ||
+  fail "only actions without resource scoping may use Resource *"
+
+echo "config: 5 passed"

@@ -12,11 +12,13 @@ GitHub repo ──git clone──► EC2 t4g.small ──► CloudWatch Logs (/s
 Shell: SSM Session Manager (no SSH, no port 22)
 ```
 
-Work through the sections in order. Placeholders: `<REGION>` (e.g. `eu-central-1`), `<ACCOUNT_ID>` (12 digits, top-right menu of the console), `<BACKUP_BUCKET>` (a globally unique bucket name, e.g. `statpulse-backups-<random>`).
+Work through the sections in order. Placeholders: `<REGION>` (e.g. `eu-north-1`), `<ACCOUNT_ID>` (12 digits, top-right menu of the console), `<BACKUP_BUCKET>` (a globally unique bucket name, e.g. `statpulse-backups-<random>`).
 
 ## 1. Region
 
 Choose one region close to you (top-right region picker) and create everything there. The only exception is IAM, which is global. Use the same region for every step.
+
+A new account starts on the **Free plan**. It pins the account to one region (`eu-north-1` at the time of writing; other regions show "Region unavailable"), hides IAM Identity Center and the root user's Security credentials page (so root MFA cannot be set), and closes the account 6 months after sign-up unless you upgrade. Everything this guide needs (EC2 `t4g.small`, Elastic IP, ECR, S3, Parameter Store, Session Manager, IAM roles and policies, CloudWatch Logs) works on it. **Activate advanced features** lifts the limits, but it requires upgrading to the Paid plan first and cannot be undone.
 
 ## 2. AWS CLI on your laptop
 
@@ -25,7 +27,16 @@ You need the CLI to push images. Prefer IAM Identity Center, which gives short-l
 1. **IAM Identity Center → Enable**.
 2. Create a user for yourself.
 3. Assign it to your account with the `AdministratorAccess` permission set.
-4. On the laptop, run `aws configure sso` and pick that account and role. Check with `aws sts get-caller-identity`.
+4. On the laptop, run `aws configure sso --profile statpulse` and pick that account and role. Check with `aws sts get-caller-identity --profile statpulse`.
+
+**On the Free plan** Identity Center is unavailable; use an IAM user for programmatic access instead:
+
+1. **IAM → Users → Create user** `statpulse-cli`. Leave "Provide user access to the AWS Management Console" unchecked.
+2. **Attach policies directly → `AdministratorAccess`** → Create user.
+3. Open the user → **Security credentials → Create access key → Command Line Interface (CLI)**. The secret is shown once.
+4. On the laptop, run `aws configure --profile statpulse` (region from section 1, output `json`) and check with `aws sts get-caller-identity --profile statpulse`.
+
+The key is long-lived and has full rights: keep it only in `~/.aws`, and narrow or deactivate it once the first deploy is done.
 
 ## 3. ECR repositories
 
@@ -37,6 +48,7 @@ For each repository, add **Lifecycle policy → Create rule**: "Image count more
 
 **S3 → Create bucket** named `<BACKUP_BUCKET>`:
 
+- Bucket type: General purpose. Bucket namespace: **Global namespace** (the ARN in the instance policy assumes a plain bucket name). Adding the account id to the name, e.g. `statpulse-backups-<ACCOUNT_ID>`, keeps it unique.
 - Block all public access: on (the default). Versioning: off. Encryption: SSE-S3 (the default).
 - **Management → Create lifecycle rule** `expire-daily-backups`: prefix `daily/`, action "Expire current versions of objects" after 30 days.
 
@@ -49,6 +61,7 @@ For each repository, add **Lifecycle policy → Create rule**: "Image count more
 1. **IAM → Policies → Create policy → JSON**. Paste `infra/iam/instance-policy.json` with `<REGION>`, `<ACCOUNT_ID>` and `<BACKUP_BUCKET>` replaced. Name it `statpulse-instance`.
 2. **IAM → Roles → Create role → AWS service → EC2**. Attach `statpulse-instance` and the AWS managed `AmazonSSMManagedInstanceCore` (needed for Session Manager). Name the role `statpulse-instance`.
 3. Check the **Trust relationships** tab: it should match `infra/iam/instance-trust.json`.
+4. Check the **Permissions** tab lists both policies. Searching for the second policy can clear the checkbox on the first; if one is missing, **Add permissions → Attach policies**.
 
 Why a role: the instance gets short-lived credentials from the metadata service, so no access keys ever live on the box. The policy allows only pulling the four images, writing under `daily/` in the bucket, reading `/statpulse/prod/*`, and writing to one log group. SecureString parameters use the AWS managed key `aws/ssm`, which SSM is allowed to use on the role's behalf, so the role needs no `kms:` permissions.
 
@@ -86,11 +99,14 @@ Step 3 (CI/CD) replaces `:latest` with the commit hash.
 
 **EC2 → Launch instance**:
 
-- Name `statpulse`, AMI **Amazon Linux 2023 (64-bit Arm)**, type `t4g.small`.
+- Name `statpulse`, AMI **Amazon Linux 2023**. Switch **Architecture** under the AMI to **64-bit (Arm)**; the type list shows only x86 types until you do. Type `t4g.small`.
 - Key pair: **Proceed without a key pair** (Session Manager replaces SSH).
-- Network: default VPC, public subnet, auto-assign public IP on, security group `statpulse-web`.
-- Storage: 20 GiB gp3.
+- Leave **Default AWS service access** unchecked: the instance uses the `statpulse-instance` role instead.
+- Network: default VPC, public subnet, auto-assign public IP on. **Select existing security group** → `statpulse-web` (the default "Create security group" opens SSH to the world).
+- Storage: change the default 8 to 20 GiB gp3.
 - **Advanced details → IAM instance profile**: `statpulse-instance`.
+
+Within a minute or two the instance should show as **Online** in **Systems Manager → Fleet Manager**; if it does not, the role is missing `AmazonSSMManagedInstanceCore`.
 
 Then **Elastic IPs → Allocate → Associate** it with the instance, so the address survives stop/start. An Elastic IP that is not attached to a running instance is billed, so release it in teardown.
 
@@ -174,20 +190,22 @@ dc run --rm backup --once        # prints: backup: uploaded s3://.../statpulse-<
 Restore it into a scratch database to prove the dump is usable. TimescaleDB needs its pre/post-restore calls around `pg_restore`:
 
 ```bash
+# the key from the "uploaded" line above: the instance role may read and write
+# under daily/ but not list the bucket, so `aws s3 ls` fails here by design
 KEY=s3://<BACKUP_BUCKET>/daily/statpulse-<time>.dump
 aws s3 cp "$KEY" /tmp/check.dump
 dc exec -T postgres createdb -U statpulse restore_check
 dc exec -T postgres psql -U statpulse -d restore_check -c 'CREATE EXTENSION timescaledb; SELECT timescaledb_pre_restore();'
 dc exec -T postgres pg_restore -U statpulse -d restore_check --no-owner < /tmp/check.dump
 dc exec -T postgres psql -U statpulse -d restore_check -c 'SELECT timescaledb_post_restore(); SELECT count(*) FROM "User";'
-dc exec -T postgres dropdb -U statpulse restore_check && rm /tmp/check.dump
+dc exec -T postgres dropdb -U statpulse --force restore_check && rm /tmp/check.dump
 ```
 
 A real restore uses the same commands against a fresh `statpulse` database, with api and worker stopped (`dc stop api worker`).
 
 ## 16. Logs
 
-**CloudWatch → Log groups → /statpulse/prod** has one stream per container (`statpulse-api-1`, ...). On the instance, `docker logs` does not work with the `awslogs` driver; use CloudWatch.
+**CloudWatch → Log groups → /statpulse/prod** has one stream per container (`statpulse-api-1`, ...). On the instance, `docker logs` still works for recent output (Docker keeps a local copy next to the `awslogs` driver); CloudWatch keeps 14 days and survives container restarts.
 
 ## Teardown checklist
 

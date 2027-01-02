@@ -162,7 +162,7 @@ done
 On the instance, as root:
 
 ```bash
-cd /opt/statpulse && git pull && bash infra/deploy.sh
+cd /opt/statpulse && git fetch --quiet origin && git checkout --quiet --detach origin/main && bash infra/deploy.sh
 ```
 
 Expected last line: `deploy: https://<API_DOMAIN>/ready is 200`. Migrations run first; if they fail, api and worker do not start and `deploy.sh` exits non-zero. Data lives in named Docker volumes and survives every deploy.

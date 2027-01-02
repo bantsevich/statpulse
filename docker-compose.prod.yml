@@ -100,8 +100,9 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
-      - '80:80'
-      - '443:443'
+      # Overridable so the smoke test stays clear of ports a CI runner may already hold.
+      - '${CADDY_HTTP_PORT:-80}:80'
+      - '${CADDY_HTTPS_PORT:-443}:443'
     environment:
       API_DOMAIN: ${API_DOMAIN:?}
     volumes:

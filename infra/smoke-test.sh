@@ -9,7 +9,7 @@ trap 'compose down -v --remove-orphans >/dev/null 2>&1 || true' EXIT
 
 wait_ready() {
   for _ in $(seq 1 60); do
-    [ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/ready)" = 200 ] && return 0
+    [ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost:8443/ready)" = 200 ] && return 0
     sleep 2
   done
   fail "/ready did not return 200 within 120s"
@@ -22,8 +22,8 @@ compose up -d --build --wait --scale backup=0 || fail "stack did not become heal
 wait_ready
 
 compose run --rm api node dist/scripts/seed-demo.js >/dev/null || fail "demo seed failed"
-curl -sk -X POST https://localhost/auth/demo | jq -e '.data.token' >/dev/null || fail "demo login returned no token"
-curl -sk -X POST https://localhost/auth/demo -H 'X-Forwarded-For: 1.2.3.4' | jq -e '.data.token' >/dev/null ||
+curl -sk -X POST https://localhost:8443/auth/demo | jq -e '.data.token' >/dev/null || fail "demo login returned no token"
+curl -sk -X POST https://localhost:8443/auth/demo -H 'X-Forwarded-For: 1.2.3.4' | jq -e '.data.token' >/dev/null ||
   fail "demo login with X-Forwarded-For returned no token"
 
 compose restart postgres redis >/dev/null
@@ -42,7 +42,7 @@ docker tag statpulse-worker:local statpulse-worker:next
 MIGRATE_IMAGE=statpulse-migrate:broken API_IMAGE=statpulse-api:next WORKER_IMAGE=statpulse-worker:next \
   bash infra/rollout.sh -p statpulse-smoke --env-file infra/smoke.env -f docker-compose.prod.yml >/dev/null 2>&1 &&
   fail "rollout with a failing migration must fail"
-[ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/ready)" = 200 ] ||
+[ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost:8443/ready)" = 200 ] ||
   fail "a failing migration took the running api down"
 
 echo "SMOKE OK"

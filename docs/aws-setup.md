@@ -212,8 +212,15 @@ A real restore uses the same commands against a fresh `statpulse` database, with
 After this section, every push to `main` that passes CI builds the images, pushes them to ECR tagged with the commit SHA (and `latest`), and runs `IMAGE_TAG=<sha> bash infra/deploy.sh` for that commit on the instance. GitHub gets short-lived AWS credentials through OpenID Connect; no AWS keys are stored in GitHub.
 
 1. **IAM → Identity providers → Add provider**: OpenID Connect, provider URL `https://token.actions.githubusercontent.com`, audience `sts.amazonaws.com`.
+   On the Free plan this console page shows "Feature unavailable", but the API accepts the same request; from the laptop (older AWS CLI versions also require `--thumbprint-list`; AWS no longer checks it for GitHub):
+
+   ```bash
+   aws iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com \
+     --client-id-list sts.amazonaws.com --thumbprint-list 6938fd4d98bab03faadb97b34396831e3780aea1
+   ```
+
 2. **IAM → Policies → Create policy → JSON**: paste `infra/iam/github-deploy-policy.json` with `<REGION>`, `<ACCOUNT_ID>` and `<INSTANCE_ID>` (the `i-...` id of the instance) replaced. Name it `statpulse-github-deploy`.
-3. **IAM → Roles → Create role → Web identity**: identity provider `token.actions.githubusercontent.com`, audience `sts.amazonaws.com`, GitHub organization `bantsevich`, repository `statpulse`, branch `main`. Attach `statpulse-github-deploy`, name the role `statpulse-github-deploy`.
+3. **IAM → Roles → Create role → Web identity** (on the Free plan only **Custom trust policy** is offered: paste `infra/iam/github-deploy-trust.json` with `<ACCOUNT_ID>` filled in there and skip step 4): identity provider `token.actions.githubusercontent.com`, audience `sts.amazonaws.com`, GitHub organization `bantsevich`, repository `statpulse`, branch `main`. Attach `statpulse-github-deploy`, name the role `statpulse-github-deploy`.
 4. On the role, **Trust relationships → Edit trust policy**: replace it with `infra/iam/github-deploy-trust.json` (with `<ACCOUNT_ID>` filled in). The console wizard may write the branch condition as `StringLike`; the file pins `sub` with an exact `StringEquals`, so forks, pull requests and tags cannot assume the role.
 5. **GitHub → repository Settings → Secrets and variables → Actions → Variables → New repository variable**, four times. They are identifiers, not secrets:
 
